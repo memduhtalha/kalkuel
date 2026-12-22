@@ -1,17 +1,24 @@
 import { signal } from '@preact/signals';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import type { JSX } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
+import { t } from '../i18n';
+import { area, AREAS, FAVORITES, type Mode } from './areas';
 import { type Action, ICON, type Key, keyForPc, KEYS, MATH, NAV, PAD, PADS, soundKind } from './keys';
 import { Calculate, copy } from './screens/Calculate';
 import { Graph } from './screens/Graph';
 import { Hex } from './screens/Hex';
 import { Matrix } from './screens/Matrix';
+import { Constants } from './screens/Constants';
 import { Python } from './screens/Python';
+import { Statistics } from './screens/Statistics';
+import { Table } from './screens/Table';
+import { Units } from './screens/Units';
 import { insertEquals, Solve } from './screens/Solve';
 import { Sheets } from './Sheets';
 import { KeySound } from './sound';
-import { angle, busy, engine, engineState, entries, mode, MODES, say, second, sheet, theme, tilt, toast, volume } from './state';
+import { angle, busy, engine, engineState, entries, mode, say, second, sheet, theme, tilt, toast, volume } from './state';
 import { focusNow, nextPlaceholder, typeKey } from './field';
 import { continues, editCommand, getField, handler, insert, textField } from './target';
 
@@ -21,7 +28,9 @@ const big = signal(false);
 const wide = signal(false);
 const down = signal<ReadonlySet<string>>(new Set());
 
-const SCREENS = { Rechnen: Calculate, Graph, 'Lösen': Solve, Matrix, Hex, Python };
+const SCREENS: Record<Mode, () => JSX.Element> = {
+  calc: Calculate, graph: Graph, solve: Solve, table: Table, stats: Statistics, units: Units, constants: Constants, matrix: Matrix, base: Hex, python: Python,
+};
 
 function perform(a: Action): void {
   if (!('cmd' in a)) {
@@ -116,7 +125,8 @@ function pointerDown(e: PointerEvent): void {
   const letGo = hold(id, cap);
   if (id.startsWith('mode:')) {
     releases.set(e.pointerId, letGo);
-    openMode(id.slice(5) as (typeof MODES)[number]);
+    if (id === 'mode:menu') sheet.value = sheet.value === 'menu' ? null : 'menu';
+    else openMode(id.slice(5) as Mode);
     return;
   }
   const k = KEYS.get(id)!;
@@ -136,7 +146,7 @@ function pointerDown(e: PointerEvent): void {
   releases.set(e.pointerId, letGo);
 }
 
-function openMode(m: (typeof MODES)[number]): void {
+export function openMode(m: Mode): void {
   sheet.value = null;
   second.value = false;
   mode.value = m;
@@ -144,8 +154,9 @@ function openMode(m: (typeof MODES)[number]): void {
 
 function keyDown(e: KeyboardEvent): void {
   if (e.ctrlKey && !e.altKey) {
-    const n = Number(e.key);
-    if (n >= 1 && n <= MODES.length) { e.preventDefault(); openMode(MODES[n - 1]!); }
+    const n = e.key === '0' ? 10 : Number(e.key);
+    if (n >= 1 && n <= AREAS.length) { e.preventDefault(); openMode(AREAS[n - 1]!.id); }
+    if (e.key === 'm') { e.preventDefault(); sheet.value = sheet.value === 'menu' ? null : 'menu'; }
     if (e.key === 'k') { e.preventDefault(); perform({ cmd: 'search' }); }
     if (e.key === 'Enter') { e.preventDefault(); handler('equals')?.(); }
     return;
@@ -173,7 +184,7 @@ function keyDown(e: KeyboardEvent): void {
   if (t instanceof HTMLTextAreaElement) return;
   if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); handler('equals')?.(); return; }
   if (t) {
-    if (mode.value === 'Matrix' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); handler(e.key === 'ArrowUp' ? 'up' : 'down')?.(); }
+    if (mode.value === 'matrix' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); handler(e.key === 'ArrowUp' ? 'up' : 'down')?.(); }
     return;
   }
   const f = getField();
@@ -186,7 +197,7 @@ function keyDown(e: KeyboardEvent): void {
     if (char.length === 1) { e.preventDefault(); e.stopPropagation(); f.focus(); f.executeCommand(['typedText', char, { simulateKeystroke: true }]); return; }
   }
   if (e.key === '²' || e.key === '³') { e.preventDefault(); e.stopPropagation(); insert({ tex: `#@^{${e.key === '²' ? 2 : 3}}`, text: '' }); return; }
-  if (e.key === '=' && mode.value === 'Lösen') { e.preventDefault(); e.stopPropagation(); insertEquals(); return; }
+  if (e.key === '=' && mode.value === 'solve') { e.preventDefault(); e.stopPropagation(); insertEquals(); return; }
   if (e.key === '\\') { e.preventDefault(); e.stopPropagation(); return; }
   if (e.key === 'Tab' && inField && nextPlaceholder(f, e.shiftKey ? -1 : 1)) { e.preventDefault(); e.stopPropagation(); return; }
   if (!e.altKey || e.key.length === 1) {
@@ -310,7 +321,7 @@ export function App() {
             <div class="glass">
               <div class="screen">
                 <div class="state">
-                  <b>{mode.value}</b>
+                  <b>{t(area(mode.value).name)}</b>
                   <span class="mid" role="status">{toast.value || (state === 'loading' ? 'Exakter Kern lädt …' : state === 'failed' ? 'Exakter Kern fehlt' : '')}</span>
                   <button title="Winkel umschalten" onClick={() => perform({ cmd: 'angle' })}>{angle.value === 'rad' ? 'Rad' : 'Grad'}</button>
                   <button title={big.value ? 'Tasten zeigen' : 'Tasten ausblenden, Bildschirm groß'} aria-pressed={big.value} onClick={() => (big.value = !big.value)}>{big.value ? 'Tasten' : 'Groß'}</button>
@@ -321,9 +332,10 @@ export function App() {
             </div>
             <div class="keys">
               <div class="r6 modes">
-                {MODES.map((m, i) => (
-                  <button type="button" key={m} class={`mode${down.value.has(`mode:${m}`) ? ' down' : ''}`} data-key={`mode:${m}`} aria-pressed={mode.value === m} title={`Strg + ${i + 1}`}
-                    onClick={(e) => { if (e.detail === 0) openMode(m); }}><span class="cap">{m}</span></button>
+                {(['menu', ...FAVORITES] as const).map((m) => (
+                  <button type="button" key={m} class={`mode${down.value.has(`mode:${m}`) ? ' down' : ''}`} data-key={`mode:${m}`}
+                    aria-pressed={m === 'menu' ? sheet.value === 'menu' : mode.value === m} title={m === 'menu' ? `${t('Alle Bereiche')} (${t('Strg')} + M)` : `${t('Strg')} + ${AREAS.findIndex((a) => a.id === m) + 1}`}
+                    onClick={(e) => { if (e.detail === 0) { if (m === 'menu') sheet.value = 'menu'; else openMode(m); } }}><span class="cap">{t(m === 'menu' ? 'Menü' : area(m).name)}</span></button>
                 ))}
               </div>
               <div class="nav">{NAV.slice(0, 4).map((k) => <Cap k={k} key={k.id} />)}<Pad />{NAV.slice(4).map((k) => <Cap k={k} key={k.id} />)}</div>

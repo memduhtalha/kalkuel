@@ -1,13 +1,14 @@
-import { computed, effect, signal } from '@preact/signals';
+import { computed, effect, type Signal, signal } from '@preact/signals';
 import type { Expr } from '../core/ast';
 import type { Width } from '../core/bits';
 import type { Angle, Env } from '../core/fast';
 import type { Approx } from '../core/format';
 import { Engine } from '../engine/client';
+import { type Lang, lang, systemLang } from '../i18n';
+import { AREAS, type Mode } from './areas';
 
-export const MODES = ['Rechnen', 'Graph', 'Lösen', 'Matrix', 'Hex', 'Python'] as const;
-export type Mode = (typeof MODES)[number];
-export type Sheet = 'history' | 'vars' | 'search' | 'help' | 'settings' | 'licenses' | null;
+export type { Mode };
+export type Sheet = 'menu' | 'history' | 'vars' | 'search' | 'help' | 'settings' | 'licenses' | null;
 
 export interface Entry {
   id: number;
@@ -26,7 +27,7 @@ const KEY = 'kalkuel-v1';
 export interface MatrixInput { rows: number; cols: number; cells: string[][] }
 export interface BitsInput { value: string; width: Width; signed: boolean }
 interface Saved {
-  mode: Mode; angle: Angle; theme: 'graphit' | 'hell'; volume: number; tilt: boolean;
+  mode: Mode; lang: Lang; angle: Angle; theme: 'graphit' | 'hell'; volume: number; tilt: boolean;
   entries: Entry[]; vars: Record<string, Stored>; ans: Expr | null; functions: string[]; equation: string; code: string; matrix: MatrixInput; bits: BitsInput;
 }
 function load(): Partial<Saved> {
@@ -38,7 +39,29 @@ function load(): Partial<Saved> {
 }
 const saved = load();
 
-export const mode = signal<Mode>(saved.mode ?? 'Rechnen');
+/** Eigener, sofort gespeicherter Wert eines Bereichs: `const data = persisted('stats', { … })`. */
+export function persisted<T>(name: string, initial: T): Signal<T> {
+  const key = `kalkuel.${name}`;
+  let start = initial;
+  try {
+    const old = localStorage.getItem(key);
+    if (old !== null) start = JSON.parse(old) as T;
+  } catch { /* Unlesbares wird durch den Anfangswert ersetzt. */ }
+  const s = signal(start);
+  let first = true;
+  effect(() => {
+    const text = JSON.stringify(s.value);
+    if (!first) localStorage.setItem(key, text);
+    first = false;
+  });
+  return s;
+}
+
+const OLD_MODES: Record<string, Mode> = { Rechnen: 'calc', Graph: 'graph', 'Lösen': 'solve', Matrix: 'matrix', Hex: 'base', Python: 'python' };
+const savedMode = OLD_MODES[saved.mode as string] ?? saved.mode;
+lang.value = saved.lang ?? systemLang();
+
+export const mode = signal<Mode>(AREAS.some((a) => a.id === savedMode) ? savedMode! : 'calc');
 export const angle = signal<Angle>(saved.angle ?? 'rad');
 export const theme = signal<'graphit' | 'hell'>(saved.theme ?? 'graphit');
 export const volume = signal(saved.volume ?? 0.7);
@@ -81,7 +104,7 @@ const save = (data: Saved) => {
 };
 effect(() =>
   save({
-    mode: mode.value, angle: angle.value, theme: theme.value, volume: volume.value, tilt: tilt.value, entries: entries.value.slice(-1000),
+    mode: mode.value, lang: lang.value, angle: angle.value, theme: theme.value, volume: volume.value, tilt: tilt.value, entries: entries.value.slice(-1000),
     vars: vars.value, ans: ans.value, functions: functions.value, equation: equation.value, code: code.value, matrix: matrix.value, bits: bits.value,
   }),
 );

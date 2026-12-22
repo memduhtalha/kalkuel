@@ -42,7 +42,7 @@ function moveLine(t: TextField, step: 1 | -1): void {
   t.setSelectionRange(at, at);
 }
 
-export const continues = (value: string) => value === '' && mode.value === 'Rechnen' && ans.value !== null;
+export const continues = (value: string) => value === '' && mode.value === 'calc' && ans.value !== null;
 
 export function insert(a: Extract<Action, { tex: string }>): void {
   const t = textField();

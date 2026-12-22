@@ -1,6 +1,8 @@
 import { signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import type { Angle } from '../core/fast';
+import { t } from '../i18n';
+import { AREAS } from './areas';
 import { CATALOG, ICON } from './keys';
 import { copy, setDraft } from './screens/Calculate';
 import { angle, ans, entries, mode, say, sheet, theme, tilt, vars, volume } from './state';
@@ -22,7 +24,7 @@ function Search() {
     const f = found[i];
     if (!f) return;
     // Funktionen gehören in ein Formelfeld; Hex, Matrix und Python haben keins.
-    if (!getField()) mode.value = 'Rechnen';
+    if (!getField()) mode.value = 'calc';
     close();
     requestAnimationFrame(() => insert(f.act as { tex: string; text: string }));
   };
@@ -53,7 +55,7 @@ function History() {
       <div class="rows">
         {[...entries.value].reverse().map((e) => (
           <div class="row hist" key={e.id}>
-            <button onClick={() => { mode.value = 'Rechnen'; close(); requestAnimationFrame(() => setDraft(e.input)); }}><Tex>{e.input}</Tex><span class="res"><Result value={e} decimal={e.decimal} /></span></button>
+            <button onClick={() => { mode.value = 'calc'; close(); requestAnimationFrame(() => setDraft(e.input)); }}><Tex>{e.input}</Tex><span class="res"><Result value={e} decimal={e.decimal} /></span></button>
             <Icon d={ICON.copy} label="LaTeX kopieren" onClick={() => copy(e)} />
             <Icon d={ICON.trash} label="Eintrag löschen" onClick={() => (entries.value = entries.value.filter((x) => x.id !== e.id))} />
           </div>
@@ -145,16 +147,40 @@ function Licenses() {
   return <pre class="rows license">{licenseText.value}</pre>;
 }
 
-const TITLE = { history: 'Verlauf', vars: 'Variablen', search: 'Funktion suchen', help: 'Hilfe', settings: 'Einstellungen', licenses: 'Lizenzen' };
+/** Alle Bereiche auf einen Blick, mit Pfeiltasten bedienbar. */
+function Menu() {
+  const grid = useRef<HTMLDivElement>(null);
+  useEffect(() => { grid.current!.querySelector<HTMLElement>('[aria-current=true]')?.focus(); }, []);
+  const keys = (e: KeyboardEvent) => {
+    const tiles = [...grid.current!.querySelectorAll<HTMLElement>('button')];
+    const at = tiles.indexOf(document.activeElement as HTMLElement);
+    const row = tiles.filter((b) => b.offsetTop === tiles[0]!.offsetTop).length;
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: row, ArrowUp: -row }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    tiles[Math.max(0, Math.min(tiles.length - 1, at + step))]?.focus();
+  };
+  return (
+    <div class="tiles" ref={grid} onKeyDown={keys}>
+      {AREAS.map((a) => (
+        <button key={a.id} class="tile" aria-current={mode.value === a.id} onClick={() => { mode.value = a.id; close(); }}>
+          <span class="glyph" dangerouslySetInnerHTML={{ __html: a.icon }} /><b>{t(a.name)}</b><small>{t(a.hint)}</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const TITLE = { menu: 'Menü', history: 'Verlauf', vars: 'Variablen', search: 'Funktion suchen', help: 'Hilfe', settings: 'Einstellungen', licenses: 'Lizenzen' };
 export function Sheets({ onTest }: { onTest: () => void }) {
   const s = sheet.value;
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (s && s !== 'search') box.current?.focus(); }, [s]);
+  useEffect(() => { if (s && s !== 'search' && s !== 'menu') box.current?.focus(); }, [s]);
   if (!s) return null;
   return (
     <div class="sheet" role="dialog" aria-label={TITLE[s]} tabIndex={-1} ref={box}>
       <div class="bar"><b>{TITLE[s]}</b><Icon d={ICON.close} label="Schließen" onClick={close} /></div>
-      {s === 'search' ? <Search /> : s === 'history' ? <History /> : s === 'vars' ? <Vars /> : s === 'help' ? <Help /> : s === 'licenses' ? <Licenses /> : <Settings onTest={onTest} />}
+      {s === 'menu' ? <Menu /> : s === 'search' ? <Search /> : s === 'history' ? <History /> : s === 'vars' ? <Vars /> : s === 'help' ? <Help /> : s === 'licenses' ? <Licenses /> : <Settings onTest={onTest} />}
     </div>
   );
 }

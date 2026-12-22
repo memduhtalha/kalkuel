@@ -1,9 +1,9 @@
 // Startet Kalkül in einem eigenen, unsichtbaren Edge. Der Entwicklungsserver muss laufen (npm run dev).
 import { chromium } from '@playwright/test';
 
-export async function open({ width = 480, height = 900, scale = 1, url = 'http://localhost:1420', engine = true } = {}) {
+export async function open({ width = 480, height = 900, scale = 1, url = 'http://localhost:1420', engine = true, locale = 'de-DE' } = {}) {
   const browser = await chromium.launch({ channel: 'msedge' });
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, permissions: ['clipboard-read', 'clipboard-write'] });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, locale, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const errors = [];
@@ -23,5 +23,11 @@ export async function open({ width = 480, height = 900, scale = 1, url = 'http:/
     }
   };
   const screen = () => page.locator('.screen').innerText();
-  return { browser, page, press, screen, errors };
+  /** Öffnet einen Bereich, zum Beispiel 'stats'. Kennungen stehen in src/ui/areas.ts. */
+  const area = async (id) => {
+    const order = ['calc', 'graph', 'solve', 'table', 'stats', 'units', 'constants', 'matrix', 'base', 'python'];
+    await page.keyboard.press(`Control+${(order.indexOf(id) + 1) % 10}`);
+    await page.waitForTimeout(80);
+  };
+  return { browser, page, press, area, screen, errors };
 }

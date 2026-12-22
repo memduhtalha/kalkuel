@@ -92,8 +92,8 @@ async function clicked() {
 }
 
 async function areas() {
-  const { browser, page, press, screen, errors } = await open({ url });
-  await press('mode:Lösen');
+  const { browser, page, press, area, errors } = await open({ url });
+  await press('mode:solve');
   await page.keyboard.type('abs(x-3)=5');
   await page.keyboard.press('Enter');
   await page.waitForSelector('.solution');
@@ -106,7 +106,7 @@ async function areas() {
   await page.keyboard.type('=3');
   check('= verlässt die Wurzel', await value(page), (v) => /\\sqrt\{?x\}?=3/.test(v));
 
-  await press('mode:Hex');
+  await area('base');
   const input = (name) => page.locator('.base', { hasText: name }).locator('input');
   await input('Dez').fill('300');
   check('Hex behält den alten Wert', await input('Hex').inputValue(), 'B6');
@@ -117,7 +117,7 @@ async function areas() {
   await press('sin');
   check('sin schreibt nicht ins Zahlenfeld', await input('Dez').inputValue(), '−56');
 
-  await press('mode:Python');
+  await area('python');
   const editor = page.locator('textarea');
   await editor.click();
   await press('clear');
@@ -137,7 +137,7 @@ async function areas() {
   await editor.press('Control+Enter');
   await page.waitForFunction(() => document.querySelector('.output pre').textContent.trim() === '42');
 
-  await press('mode:Matrix');
+  await area('matrix');
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Spalten mehr' }).click();
   await page.locator('[data-at="0,4"]').fill('7');
   await page.waitForTimeout(400);
@@ -145,7 +145,6 @@ async function areas() {
   await page.waitForSelector('[data-at="0,4"]');
   check('Matrix bleibt nach Neuladen', await page.locator('[data-at="0,4"]').inputValue(), '7');
   check('Bereiche keine Fehler in der Konsole', errors, []);
-  void screen;
   await browser.close();
 }
 
