@@ -72,7 +72,7 @@ test('Matrix und Programm', () => {
   expect(m.det).toBe('5');
   const p = JSON.parse(evaluate(JSON.stringify({ kind: 'python', code: 'print(6*7)\n1/0' })));
   expect(p.output).toBe('42\n');
-  expect(p.error).toContain('Zeile 2');
+  expect(p.error.line).toBe(2);
 });
 
 const values = (r: { solutions: { approx: [string, string] }[] }) => r.solutions.map((s) => Number(Number(s.approx[0]).toFixed(3)));
@@ -83,7 +83,7 @@ test('Lösen: Betrag, Parameter, Familien, lange Wurzeln', () => {
   const p = solve('ax+b=0');
   expect(plain(p.solutions[0].latex)).toBe(S`-\frac{b}{a}`);
   expect(p.conditions).toEqual([S`a \neq 0`]);
-  expect(p.text).toContain('a, b');
+  expect(p.args).toEqual({ v: 'x', letters: 'a, b' });
   const s = solve(S`\sin(x)=\frac12`);
   expect(s.families).toHaveLength(2);
   expect(plain(s.families[0])).toContain('k');
@@ -95,12 +95,29 @@ test('Lösen: Betrag, Parameter, Familien, lange Wurzeln', () => {
 test('Programm: Ausgabe, Eingabe, Ende', () => {
   const run = (code: string) => JSON.parse(evaluate(JSON.stringify({ kind: 'python', code })));
   expect(run('print(factorial(5), sqrt(9))').output).toBe('120 3.0\n');
-  expect(run('input("a")').error).toContain('input()');
+  expect(run('input("a")').error.text).toContain('input()');
   expect(run('import sys\nprint(1)\nsys.exit(0)')).toMatchObject({ output: '1\n', error: null });
-  expect(run('x = = 1').error).toBe('Zeile 1: SyntaxError: invalid syntax');
+  expect(run('x = = 1').error).toEqual({ line: 1, text: 'SyntaxError: invalid syntax' });
   expect(run('print("a" * 300000)').output.length).toBeLessThan(210_000);
 });
 test('Matrix liefert Zeilen', () => {
   const m = JSON.parse(evaluate(JSON.stringify({ kind: 'matrix', rows: [['2', '1'], ['1', '3']] })));
   expect(m.inverse).toEqual([[S`\frac{3}{5}`, S`- \frac{1}{5}`], [S`- \frac{1}{5}`, S`\frac{2}{5}`]]);
+});
+test('Winkel in Grad, Gon und mit Gradzeichen', () => {
+  expect(calc(S`\sin(30°)`).latex).toBe(S`\frac{1}{2}`);
+  expect(calc(S`\sin(50)`, 'gon').latex).toBe(S`\frac{\sqrt{2}}{2}`);
+  expect(calc(S`\arctan(1)`, 'gon').latex).toBe('50');
+});
+test('Prozent nach Plus, neue Funktionen', () => {
+  expect(calc(S`200+19\%`)).toMatchObject({ latex: '238', notes: ['Prozent vom Wert davor'] });
+  expect(calc(S`\operatorname{abrunden}(-2{,}5)`).latex).toBe('-3');
+  expect(calc(S`\operatorname{max}(\sqrt{2};1)`).latex).toBe(S`\sqrt{2}`);
+  expect(calc(S`\operatorname{arsinh}(0)`).latex).toBe('0');
+  expect(calc(S`\operatorname{sgn}(-\pi)`).latex).toBe('-1');
+  expect(calc(S`\operatorname{zufall}(1;1)`).latex).toBe('1');
+  expect(calc(S`\operatorname{istprim}(97)`)).toMatchObject({ latex: '1' });
+});
+test('Meldungen tragen ihre Werte getrennt, damit sie übersetzbar sind', () => {
+  expect(calc(S`\operatorname{ggT}(1{,}5;2)`).error).toMatchObject({ message: '{name} geht nur mit ganzen Zahlen.', args: { name: 'ggT' } });
 });

@@ -6,8 +6,9 @@ export type Expr =
   | { t: 'var'; n: string } // A–Z, Speicher
   | { t: 'const'; n: 'e' | 'i' | 'pi' | 'inf' }
   | { t: 'ans' }
-  | { t: 'add' | 'mul'; a: Expr[] }
-  | { t: 'neg' | 'pct' | 'fact'; x: Expr }
+  | { t: 'add'; a: Expr[] }
+  | { t: 'mul'; a: Expr[]; of?: true } // of: Prozent vom Wert davor, 200+19%
+  | { t: 'neg' | 'pct' | 'fact' | 'deg'; x: Expr }
   | { t: 'div'; n: Expr; d: Expr }
   | { t: 'pow'; b: Expr; e: Expr }
   | { t: 'root'; x: Expr; n: Expr }
@@ -24,9 +25,11 @@ export const ARITY = {
   sinh: [1, 1], cosh: [1, 1], tanh: [1, 1], ln: [1, 1], log: [1, 2], abs: [1, 1], ganz: [1, 1], runden: [1, 2],
   ggT: [2, 9], kgV: [2, 9], mod: [2, 2], nCr: [2, 2], nPr: [2, 2], Re: [1, 1], Im: [1, 1], Arg: [1, 1], konj: [1, 1],
   vereinfachen: [1, 1], ausmult: [1, 1], faktor: [1, 1],
+  arsinh: [1, 1], arcosh: [1, 1], artanh: [1, 1], cot: [1, 1], sec: [1, 1], csc: [1, 1],
+  abrunden: [1, 1], aufrunden: [1, 1], sgn: [1, 1], min: [1, 20], max: [1, 20], zufall: [0, 2], istprim: [1, 1],
 } as const satisfies Record<string, readonly [number, number]>;
 
 export type FnName = keyof typeof ARITY;
 export type ErrorKind = 'empty' | 'syntax' | 'args' | 'math' | 'noform' | 'toolarge' | 'timeout' | 'aborted' | 'engine';
-export interface CalcError { kind: ErrorKind; message: string; offset?: number }
+export interface CalcError { kind: ErrorKind; message: string; offset?: number; args?: Record<string, string> }
 export type Result<T> = { ok: true; value: T } | { ok: false; error: CalcError };

@@ -19,7 +19,7 @@ import { insertEquals, Solve } from './screens/Solve';
 import { Sheets } from './Sheets';
 import { KeySound } from './sound';
 import { angle, busy, engine, engineState, entries, mode, say, second, sheet, theme, tilt, toast, volume } from './state';
-import { focusNow, nextPlaceholder, typeKey } from './field';
+import { focusNow, nextPlaceholder, typedPower, typeKey } from './field';
 import { continues, editCommand, getField, handler, insert, textField } from './target';
 
 const sound = new KeySound();
@@ -190,13 +190,13 @@ function keyDown(e: KeyboardEvent): void {
   const f = getField();
   if (!f) return;
   // Die deutsche ^-Taste ist eine Tottaste; ohne Eingriff käme erst mit dem nächsten Zeichen etwas an.
-  if (e.key === 'Dead' && (e.code === 'Backquote' || e.code === 'IntlBackslash')) { e.preventDefault(); e.stopPropagation(); dead = true; if (continues(f.value)) insert({ tex: '\\mathrm{Ans}', text: '' }); insert({ tex: '#@^{#?}', text: '' }); return; }
+  if (e.key === 'Dead' && (e.code === 'Backquote' || e.code === 'IntlBackslash')) { e.preventDefault(); e.stopPropagation(); dead = true; if (continues(f.value)) insert({ tex: '\\mathrm{Ans}', text: '' }); insert({ tex: '#@^{#?}', text: '' }, true); typedPower(); return; }
   if (dead && e.key.length > 0 && !['Shift', 'Control', 'Alt', 'AltGraph'].includes(e.key)) {
     dead = false;
     const char = /^(Digit|Numpad)\d$/.test(e.code) ? e.code.at(-1)! : e.key.normalize('NFD').replace(/[\u0300-\u036f^]/g, '');
     if (char.length === 1) { e.preventDefault(); e.stopPropagation(); f.focus(); f.executeCommand(['typedText', char, { simulateKeystroke: true }]); return; }
   }
-  if (e.key === '²' || e.key === '³') { e.preventDefault(); e.stopPropagation(); insert({ tex: `#@^{${e.key === '²' ? 2 : 3}}`, text: '' }); return; }
+  if (e.key === '²' || e.key === '³') { e.preventDefault(); e.stopPropagation(); insert({ tex: `#@^{${e.key === '²' ? 2 : 3}}`, text: '' }, true); return; }
   if (e.key === '=' && mode.value === 'solve') { e.preventDefault(); e.stopPropagation(); insertEquals(); return; }
   if (e.key === '\\') { e.preventDefault(); e.stopPropagation(); return; }
   if (e.key === 'Tab' && inField && nextPlaceholder(f, e.shiftKey ? -1 : 1)) { e.preventDefault(); e.stopPropagation(); return; }

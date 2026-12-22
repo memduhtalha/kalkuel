@@ -3,9 +3,9 @@ import type { Approx } from '../core/format';
 import type { FromWorker, ToWorker } from './exact-worker';
 
 export interface Answer { ok: true; latex: string | null; approx: Approx | null; plusC: boolean; notes: string[] }
-export interface Solved { ok: true; variable: string; solutions: Answer[]; text: string; set: string | null; conditions: string[]; families: string[] }
+export interface Solved { ok: true; variable: string; solutions: Answer[]; text: string; args?: Record<string, string>; set: string | null; conditions: string[]; families: string[] }
 export interface MatrixFacts { ok: true; det: string | null; inverse: string[][] | null; transposed: string[][]; rank: number; eigen: string[] | null }
-export interface Output { ok: true; output: string; error: string | null }
+export interface Output { ok: true; output: string; error: { line: number | null; text: string } | null }
 export type Failed = { ok: false; error: CalcError };
 
 interface Job { id: number; request: string; limit: number; done: (r: unknown) => void; started: boolean; timer?: number; kind: string; onText?: (text: string) => void }

@@ -44,7 +44,8 @@ function moveLine(t: TextField, step: 1 | -1): void {
 
 export const continues = (value: string) => value === '' && mode.value === 'calc' && ans.value !== null;
 
-export function insert(a: Extract<Action, { tex: string }>): void {
+/** `typed`: kommt von der PC-Tastatur, offene Klammern und Kästchen bleiben gemerkt. */
+export function insert(a: Extract<Action, { tex: string }>, typed = false): void {
   const t = textField();
   if (t) {
     const text = t.dataset.decimal === ',' && a.text === '.' ? ',' : a.text;
@@ -57,7 +58,7 @@ export function insert(a: Extract<Action, { tex: string }>): void {
   const f = getField();
   if (!f) return;
   f.focus();
-  resetTyping();
+  if (!typed) resetTyping();
   let { tex } = a;
   // Mit leerem Feld geht es wie bei jedem Taschenrechner mit dem letzten Ergebnis weiter.
   if (continues(f.value) && /^(\\cdot|\\div|\+|#@|!|\\%)/.test(tex)) f.insert('\\mathrm{Ans}', { format: 'latex', selectionMode: 'after' });

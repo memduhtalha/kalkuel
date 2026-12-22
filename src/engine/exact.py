@@ -2,6 +2,7 @@
 import io
 import json
 import math
+import random
 import time
 from contextlib import redirect_stdout
 
@@ -14,9 +15,12 @@ emit = None
 
 
 class CalcError(Exception):
-    def __init__(self, kind, message):
+    """`message` ist ein fester Text mit {platzhaltern}; die Oberfläche übersetzt ihn und setzt `args` ein."""
+
+    def __init__(self, kind, message, **args):
         super().__init__(message)
         self.kind = kind
+        self.args_ = args
 
 
 def symbol(name):
@@ -49,9 +53,10 @@ def log_base(x, base):
 
 
 class Builder:
-    def __init__(self, env, degrees):
+    def __init__(self, env, angle):
         self.env = env
-        self.turn = sp.pi / 180 if degrees else sp.Integer(1)
+        self.angle = angle
+        self.turn = {"deg": sp.pi / 180, "gon": sp.pi / 200}.get(angle, sp.Integer(1))
         self.notes = set()
 
     def build(self, e):
@@ -71,26 +76,26 @@ class Builder:
 
     def on_var(self, e):
         stored = self.env["vars"].get(e["n"])
-        return Builder({"vars": {}, "ans": None}, self.turn != 1).build(stored) if stored else symbol(e["n"])
+        return Builder({"vars": {}, "ans": None}, self.angle).build(stored) if stored else symbol(e["n"])
 
     def on_ans(self, _e):
         if not self.env.get("ans"):
             raise CalcError("math", "Es gibt noch kein letztes Ergebnis.")
-        return Builder({"vars": {}, "ans": None}, self.turn != 1).build(self.env["ans"])
+        return Builder({"vars": {}, "ans": None}, self.angle).build(self.env["ans"])
 
     def on_const(self, e):
         return {"e": sp.E, "i": sp.I, "pi": sp.pi, "inf": sp.oo}[e["n"]]
 
     def on_add(self, e):
-        for part in e["a"]:
-            term = part["x"] if part["t"] == "neg" else part
-            if term["t"] == "pct" and term["x"]["t"] == "num":
-                p = term["x"]["v"]
-                self.notes.add(f"{p.replace('.', ',')} % heißt hier {str(float(p) / 100).replace('.', ',')}")
         return sp.Add(*self.all(e["a"]))
 
     def on_mul(self, e):
+        if e.get("of"):
+            self.notes.add("Prozent vom Wert davor")
         return sp.Mul(*self.all(e["a"]))
+
+    def on_deg(self, e):
+        return self.build(e["x"]) * sp.pi / 180 / self.turn
 
     def on_neg(self, e):
         return -self.build(e["x"])
@@ -121,11 +126,13 @@ class Builder:
 
     def on_fn(self, e):
         name, a = e["n"], self.all(e["a"])
-        x = a[0]
-        if name in ("sin", "cos", "tan"):
+        x = a[0] if a else None
+        if name == "zufall":
+            return self.random(a)
+        if name in ("sin", "cos", "tan", "cot", "sec", "csc"):
             r = getattr(sp, name)(x * self.turn)
             if r is sp.zoo:
-                raise CalcError("math", "Der Tangens ist an dieser Stelle nicht definiert.")
+                raise CalcError("math", "{name} ist an dieser Stelle nicht definiert.", name=name)
             return r
         if name in ("arcsin", "arccos", "arctan"):
             return getattr(sp, "a" + name[3:])(x) / self.turn
@@ -133,8 +140,10 @@ class Builder:
             if x.is_zero:
                 raise CalcError("math", "Den Logarithmus von 0 gibt es nicht.")
             return sp.log(x) if name == "ln" else log_base(x, a[1] if len(a) > 1 else sp.Integer(10))
-        if name in ("ggT", "kgV", "mod", "nCr", "nPr") and any(v.is_number and not v.is_integer for v in a):
-            raise CalcError("math", f"{name} geht nur mit ganzen Zahlen.")
+        if name in ("ggT", "kgV", "mod", "nCr", "nPr", "istprim") and any(v.is_number and not v.is_integer for v in a):
+            raise CalcError("math", "{name} geht nur mit ganzen Zahlen.", name=name)
+        if name in ("sgn", "min", "max", "abrunden", "aufrunden") and any(v.is_number and not v.is_extended_real for v in a):
+            raise CalcError("math", "{name} geht nur mit reellen Zahlen.", name=name)
         if name == "mod" and a[1].is_zero:
             raise CalcError("math", "Durch 0 kann man nicht teilen.")
         if name == "runden":
@@ -145,13 +154,24 @@ class Builder:
             "Arg": lambda v: sp.arg(v) / self.turn, "konj": sp.conjugate, "mod": sp.Mod, "nCr": sp.binomial, "nPr": sp.ff,
             "ganz": lambda v: sp.sign(v) * sp.floor(sp.Abs(v)),
             "ggT": lambda *v: sp.gcd_list(v), "kgV": lambda *v: sp.lcm_list(v),
+            "arsinh": sp.asinh, "arcosh": sp.acosh, "artanh": sp.atanh, "abrunden": sp.floor, "aufrunden": sp.ceiling,
+            "sgn": sp.sign, "min": sp.Min, "max": sp.Max, "istprim": lambda v: sp.Integer(bool(sp.isprime(v))),
             "vereinfachen": sp.simplify, "ausmult": sp.expand, "faktor": sp.factor,
         }
         return simple[name](*a)
 
+    def random(self, a):
+        """Ohne Wert zwischen 0 und 1, mit einem Wert von 1 bis n, mit zwei Werten von a bis b."""
+        if not a:
+            return sp.Float(random.random(), 12)
+        lo, hi = a if len(a) == 2 else (sp.Integer(1), a[0])
+        if not (lo.is_Integer and hi.is_Integer and lo <= hi):
+            raise CalcError("math", "Der Zufall braucht zwei ganze Zahlen, die kleinere zuerst.")
+        return sp.Integer(random.randint(int(lo), int(hi)))
+
     def note_angle(self, x):
         if self.turn != 1 and x.has(sp.sin, sp.cos, sp.tan):
-            self.notes.add("Gerechnet in Grad")
+            self.notes.add("Gerechnet in Grad" if self.angle == "deg" else "Gerechnet in Gon")
 
     def on_diff(self, e):
         v, x = symbol(e["v"]), self.build(e["x"])
@@ -244,7 +264,7 @@ def adds_constant(e):
 
 
 def calculate(req):
-    b = Builder(req["env"], req["angle"] == "deg")
+    b = Builder(req["env"], req["angle"])
     r = b.build(req["expr"])
     if "+C" in b.notes and not adds_constant(req["expr"]):
         b.notes = (b.notes - {"+C"}) | {"Integrationskonstante weggelassen"}
@@ -261,7 +281,7 @@ def short_answer(r):
 
 
 def solve(req):
-    b = Builder(req["env"], req["angle"] == "deg")
+    b = Builder(req["env"], req["angle"])
     left, right = b.all(req["sides"])
     eq = left - right
     names = sorted(eq.free_symbols, key=lambda s: (s.name != "x", s.name))
@@ -308,7 +328,7 @@ def solve_polynomial(top, bottom, v, out):
     if not real:
         rest = [r for r in dict.fromkeys(poly.all_roots()) if not r.is_real] if poly.degree() > 0 else []
         out["solutions"] = [short_answer(r) for r in rest[:8]]
-        out["text"] = "Keine reelle Lösung." + (" Komplex:" if rest else "")
+        out["text"] = "Keine reelle Lösung. Komplex:" if rest else "Keine reelle Lösung."
     return out
 
 
@@ -316,12 +336,12 @@ def solve_with_letters(eq, v, others, out):
     plain = {s: sp.Symbol(s.name) for s in [v, *others]}
     found = sp.solve(eq.subs(plain), plain[v])
     if not found:
-        raise CalcError("noform", f"Nach {v.name} kann Kalkül diese Gleichung nicht auflösen.")
+        raise CalcError("noform", "Nach {v} kann Kalkül diese Gleichung nicht auflösen.", v=v.name)
     out["solutions"] = [answer(sp.simplify(r)) for r in found[:8]]
     out["conditions"] = list(dict.fromkeys(
         latex(d) + " \\neq 0" for r in found for d in [sp.fraction(sp.together(r))[1]] if d.free_symbols for d in [strip_factor(d)]))
-    letters = ", ".join(s.name for s in others)
-    out["text"] = f"Nach {v.name} aufgelöst. {letters} {'gelten' if len(others) > 1 else 'gilt'} als feste Zahl{'en' if len(others) > 1 else ''}."
+    out["text"] = "Nach {v} aufgelöst. Als feste Zahl gilt: {letters}"
+    out["args"] = {"v": v.name, "letters": ", ".join(s.name for s in others)}
     return out
 
 
@@ -415,7 +435,7 @@ def python(req):
                     line = tb.tb_lineno
                 tb = tb.tb_next
             message = problem.msg if isinstance(problem, SyntaxError) else problem
-            error = f"Zeile {line}: {type(problem).__name__}: {message}"
+            error = {"line": line, "text": f"{type(problem).__name__}: {message}"}
     return {"ok": True, "output": "".join(out.parts), "error": error}
 
 
@@ -424,7 +444,7 @@ def evaluate(request):
     try:
         r = {"calculate": calculate, "solve": solve, "matrix": matrix, "python": python}[req["kind"]](req)
     except CalcError as error:
-        r = {"ok": False, "error": {"kind": error.kind, "message": str(error)}}
+        r = {"ok": False, "error": {"kind": error.kind, "message": str(error), "args": error.args_}}
     except KeyboardInterrupt:
         r = {"ok": False, "error": {"kind": "aborted", "message": "Abgebrochen."}}
     except (OverflowError, MemoryError, RecursionError):

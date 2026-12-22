@@ -58,11 +58,39 @@ export function moveRight(f: MathfieldElement): void {
   if (next !== undefined) select(f, next);
 }
 
-/** Offene Klammern dieser Eingabe. 'box': gehört zu √ oder |…|, die selbst schon Klammer sind. */
-let open: ('box' | 'paren')[] = [];
+/**
+ * Was beim Tippen gerade offen ist, von außen nach innen. 'box': Klammer von √( oder abs(, die selbst schon Klammer sind.
+ * 'pow' und 'frac': Hochzahl und Nenner nach ^ und /. Wie auf Papier enden sie beim nächsten Rechenzeichen:
+ * 1/2+1/3 ist ½ + ⅓. Mit den Tasten am Gehäuse bleibt der Cursor dagegen im Kästchen, bis man → drückt.
+ */
+let open: ('box' | 'paren' | 'pow' | 'frac')[] = [];
 let boxAt = -1;
 let mixed = false;
 export const resetTyping = () => { open = []; boxAt = -1; mixed = false; };
+/** Nach einer Tottaste wie ^ schreibt die App selbst; die Hochzahl ist trotzdem getippt. */
+export const typedPower = () => void open.push('pow');
+/** Verlässt alle Hochzahlen und Nenner bis zur letzten offenen Klammer. */
+function leave(f: MathfieldElement): void {
+  while (open.at(-1) === 'pow' || open.at(-1) === 'frac') {
+    open.pop();
+    f.executeCommand('moveAfterParent');
+  }
+}
+/** Steht der Cursor in einem Kästchen, in dem noch nichts steht? Die leere Hochzahl zeigt MathLive ohne Platzhalter. */
+const inEmptyBox = (f: MathfieldElement) => f.getValue(f.selection) === EMPTY || (f.value.includes('^{}') && f.getValue(f.position - 1, f.position) === '');
+
+/** 3/4/2: der Bruch vor dem Cursor wird Zähler. MathLive nähme ihn von selbst nicht. */
+function divideFraction(f: MathfieldElement): boolean {
+  const end = f.position;
+  for (let i = end - 1; i >= 0; i--) {
+    if (!f.getValue(i, end).startsWith('\\frac')) continue;
+    f.selection = { ranges: [[i, end]], direction: 'forward' };
+    f.insert('\\frac{#@}{#?}', { format: 'latex', selectionMode: 'placeholder' });
+    open.push('frac');
+    return true;
+  }
+  return false;
+}
 const digitBefore = (f: MathfieldElement) => /^\d$/.test(f.getValue(f.position - 1, f.position));
 
 /** Behandelt eine getippte Taste selbst. true: MathLive soll sie nicht mehr bekommen. */
@@ -87,9 +115,18 @@ export function typeKey(f: MathfieldElement, key: string): boolean {
   mixed = false;
   if (key === '/' && numerator >= 0 && f.position >= numerator) {
     numerator = -1;
+    open.push('frac');
     return nextPlaceholder(f);
   }
   if (!/\d/.test(key)) numerator = -1;
+  // Ein Minus am Anfang des Kästchens ist ein Vorzeichen: 2^-3.
+  if (/^[-+*/·×:;=]$/.test(key) && !inEmptyBox(f)) {
+    const fraction = key === '/' && open.at(-1) === 'frac';
+    leave(f);
+    if (fraction && divideFraction(f)) return true;
+  }
+  if (key === '^') open.push('pow');
+  if (key === '/') open.push('frac');
   if (key === '(') {
     // Direkt nach der ersten Klammer ist das Kästchen noch leer: die zweite ist dann eine echte.
     const again = open.at(-1) === 'box' && f.position === boxAt;
@@ -99,6 +136,7 @@ export function typeKey(f: MathfieldElement, key: string): boolean {
     return inBox;
   }
   if (key === ')') {
+    leave(f);
     if (open.pop() !== 'box') return false;
     f.executeCommand('moveAfterParent');
     return true;

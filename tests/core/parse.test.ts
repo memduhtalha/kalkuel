@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { numberFormat } from '../../src/core/format';
 import type { Expr, FnName } from '../../src/core/ast';
-import { parse, parseEquation } from '../../src/core/parse';
+import { canonical, parse, parseEquation } from '../../src/core/parse';
 
 const num = (v: string | number): Expr => ({ t: 'num', v: String(v) });
 const sym = (n: string): Expr => ({ t: 'sym', n });
@@ -24,7 +25,13 @@ const VALID: [string, Expr][] = [
   [String.raw`6\div2(1+2)`, div(num(6), mul(num(2), add(num(1), num(2))))],
   [String.raw`2\frac{3}{4}`, mul(num(2), div(num(3), num(4)))],
   [String.raw`2\!\frac{3}{4}`, { t: 'mixed', w: '2', n: '3', d: '4' }],
-  [String.raw`100+10\%`, add(num(100), { t: 'pct', x: num(10) })],
+  // Prozent nach Plus oder Minus bezieht sich auf den Wert davor
+  [String.raw`200+19\%`, { t: 'mul', a: [num(200), add(num(1), { t: 'pct', x: num(19) })], of: true }],
+  [String.raw`200-19\%`, { t: 'mul', a: [num(200), add(num(1), neg({ t: 'pct', x: num(19) }))], of: true }],
+  [String.raw`10\%+5\%`, add({ t: 'pct', x: num(10) }, { t: 'pct', x: num(5) })],
+  [String.raw`200\cdot19\%`, mul(num(200), { t: 'pct', x: num(19) })],
+  [String.raw`30\degree`, { t: 'deg', x: num(30) }], [String.raw`30°`, { t: 'deg', x: num(30) }], [String.raw`30^{\circ}`, { t: 'deg', x: num(30) }],
+  [String.raw`\operatorname{gcd}(12;18)`, fn('ggT', num(12), num(18))], [String.raw`\operatorname{round}(2.5)`, fn('runden', num('2.5'))],
   ['-2^2', neg(pow(num(2), num(2)))],
   ['2^{3^2}', pow(num(2), pow(num(3), num(2)))],
   [String.raw`\sqrt[3]{-8}`, { t: 'root', x: neg(num(8)), n: num(3) }],
@@ -80,4 +87,11 @@ describe('parse meldet Fehler', () => {
   ['Ungleichung', 'x^2<4', 'Ungleichungen'],
   ['Tausenderpunkt', '1.234,56', 'Komma'],
   ])('%s', (_n, latex, part) => expect(error(latex).message).toContain(part));
+});
+describe('mit Dezimalpunkt', () => {
+  beforeEach(() => { numberFormat.value = { ...numberFormat.value, decimal: '.' }; });
+  afterEach(() => { numberFormat.value = { ...numberFormat.value, decimal: ',' }; });
+  test('trennt das Komma Werte', () => expect(parse(String.raw`\operatorname{gcd}(12,18)`)).toEqual({ ok: true, value: fn('ggT', num(12), num(18)) }));
+  test('bleibt {,} aus gespeicherten Ergebnissen ein Dezimalzeichen', () => expect(parse('0{,}5')).toEqual({ ok: true, value: num('0.5') }));
+  test('canonical speichert unabhängig von der Einstellung', () => expect(canonical(String.raw`\operatorname{gcd}(1.5,18)`)).toBe(String.raw`\operatorname{gcd}(1{,}5;18)`));
 });

@@ -10,7 +10,9 @@ MathfieldElement.soundsDirectory = null;
 MathfieldElement.decimalSeparator = ',';
 MathfieldElement.locale = 'de';
 
-const NAMES = ['ggT', 'kgV', 'mod', 'nCr', 'nPr', 'runden', 'ganz', 'vereinfachen', 'ausmult', 'faktor', 'Re', 'Im', 'Arg', 'konj'];
+const NAMES = ['ggT', 'kgV', 'mod', 'nCr', 'nPr', 'runden', 'ganz', 'vereinfachen', 'ausmult', 'faktor', 'Re', 'Im', 'Arg', 'konj',
+  'arsinh', 'arcosh', 'artanh', 'abrunden', 'aufrunden', 'sgn', 'min', 'max', 'zufall', 'istprim',
+  'gcd', 'lcm', 'round', 'trunc', 'floor', 'ceil', 'random', 'isprime', 'simplify', 'expand', 'factor', 'conj', 'arg'];
 
 /** Leere Grenzen am Integral bedeuten: Stammfunktion. */
 export const readLatex = (raw: string): string =>

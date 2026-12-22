@@ -13,5 +13,5 @@ export default defineConfig({
   worker: { format: 'es' },
   // WebView2 ist immer ein aktuelles Chromium.
   build: { target: 'esnext' },
-  test: { include: ['tests/**/*.test.{ts,tsx}'] },
+  test: { include: ['tests/**/*.test.{ts,tsx}'], setupFiles: ['tests/setup.ts'] },
 });

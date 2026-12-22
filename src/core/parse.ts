@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+import { numberFormat } from './format';
 import { ARITY, type CalcError, type ErrorKind, type Expr, type FnName, type Result } from './ast';
 
 /** Ein Zeichen, ein Befehl (mit \) oder ein ausgeschriebener Name aus \operatorname, \mathrm, \text. */
@@ -17,18 +19,22 @@ const SIZERS = new Set(['\\left', '\\right', '\\mleft', '\\mright']);
 const NAMED = new Set(['\\operatorname', '\\mathrm', '\\text', '\\mathop']);
 const ALIAS: Record<string, string> = {
   '−': '-', '·': '\\cdot', '×': '\\times', '÷': '\\div', '*': '\\cdot', '\\ast': '\\cdot', '/': '\\div', ':': '\\div',
-  '%': '\\%', 'π': '\\pi', '∞': '\\infty', '\\rightarrow': '\\to', '→': '\\to', '\\lparen': '(', '\\rparen': ')',
+  '%': '\\%', '°': '\\degree', 'π': '\\pi', '∞': '\\infty', '\\rightarrow': '\\to', '→': '\\to', '\\lparen': '(', '\\rparen': ')',
   '\\dfrac': '\\frac', '\\tfrac': '\\frac', '\\mid': '|', '\\vert': '|', '\\lvert': '\\lbar', '\\rvert': '\\rbar',
 };
 const COMMAND_FN: Record<string, FnName> = {
   '\\sin': 'sin', '\\cos': 'cos', '\\tan': 'tan', '\\arcsin': 'arcsin', '\\arccos': 'arccos', '\\arctan': 'arctan',
   '\\sinh': 'sinh', '\\cosh': 'cosh', '\\tanh': 'tanh', '\\ln': 'ln', '\\log': 'log', '\\lg': 'log',
-  '\\gcd': 'ggT', '\\lcm': 'kgV', '\\arg': 'Arg', '\\Re': 'Re', '\\Im': 'Im',
+  '\\gcd': 'ggT', '\\lcm': 'kgV', '\\arg': 'Arg', '\\cot': 'cot', '\\sec': 'sec', '\\csc': 'csc', '\\min': 'min', '\\max': 'max', '\\arsinh': 'arsinh', '\\arcosh': 'arcosh', '\\artanh': 'artanh', '\\sgn': 'sgn', '\\Re': 'Re', '\\Im': 'Im',
 };
 /** SymPy schreibt manche Funktionen anders als wir. */
-const NAME_ALIAS: Record<string, FnName> = { asin: 'arcsin', acos: 'arccos', atan: 'arctan', re: 'Re', im: 'Im' };
+const NAME_ALIAS: Record<string, FnName> = { asin: 'arcsin', acos: 'arccos', atan: 'arctan', re: 'Re', im: 'Im', sign: 'sgn',
+  asinh: 'arsinh', acosh: 'arcosh', atanh: 'artanh', arcsinh: 'arsinh', arccosh: 'arcosh', arctanh: 'artanh',
+  // Englische Namen gehen immer, auch auf Deutsch.
+  gcd: 'ggT', lcm: 'kgV', round: 'runden', trunc: 'ganz', floor: 'abrunden', ceil: 'aufrunden', random: 'zufall', isprime: 'istprim',
+  simplify: 'vereinfachen', expand: 'ausmult', factor: 'faktor', conj: 'konj', arg: 'Arg',
+};
 const INVERSE: Partial<Record<FnName, FnName>> = { sin: 'arcsin', cos: 'arccos', tan: 'arctan' };
-const COUNT = ['keinen Wert', 'einen Wert', 'zwei Werte'];
 const PRIMARY = new Set([
   '\\imaginaryI', '\\exponentialE', '\\pi', '\\infty', '\\exp', '\\frac', '\\sqrt', '\\int', '\\sum', '\\prod', '\\lim', '\\placeholder',
 ]);
@@ -74,7 +80,8 @@ function tokenize(src: string): Token[] {
         continue;
       }
     }
-    out.push({ v: ALIAS[raw] ?? raw, at });
+    // Mit Dezimalpunkt trennt das Komma die Werte einer Funktion.
+    out.push({ v: raw === ',' && numberFormat.value.decimal === '.' ? ';' : (ALIAS[raw] ?? raw), at });
   }
   return out;
 }
@@ -88,21 +95,21 @@ class Parser {
   constructor(private readonly toks: Token[], private readonly end: number) {}
 
   formula(): Expr {
-    if (this.toks.length === 0) throw new ParseError('Gib zuerst eine Rechnung ein.', 0, 'empty');
+    if (this.toks.length === 0) throw new ParseError(t('Gib zuerst eine Rechnung ein.'), 0, 'empty');
     let e = this.sum();
     if (this.eat('\\to')) {
       const target = this.toks[this.p];
-      if (!target || !/^[A-Z]$/.test(target.v)) throw new ParseError('Speichern geht nur in die Variablen A bis Z.', this.offset());
+      if (!target || !/^[A-Z]$/.test(target.v)) throw new ParseError(t('Speichern geht nur in die Variablen A bis Z.'), this.offset());
       this.p++;
       e = { t: 'store', x: e, to: target.v };
     }
     const rest = this.peek();
     if (rest === undefined) return e;
-    if (rest === ')') throw new ParseError('Hier steht eine Klammer zu viel.', this.offset());
-    if (rest === '=') throw new ParseError('Gleichungen löst du mit der Taste „Lösen“.', this.offset());
+    if (rest === ')') throw new ParseError(t('Hier steht eine Klammer zu viel.'), this.offset());
+    if (rest === '=') throw new ParseError(t('Gleichungen löst du mit der Taste „Lösen“.'), this.offset());
     if (rest === ';' || rest === ',') throw this.separatorError();
-    if (INEQUALITY.has(rest)) throw new ParseError('Ungleichungen kann Kalkül noch nicht lösen.', this.offset());
-    throw new ParseError('Das passt an dieser Stelle nicht.', this.offset());
+    if (INEQUALITY.has(rest)) throw new ParseError(t('Ungleichungen kann Kalkül noch nicht lösen.'), this.offset());
+    throw new ParseError(t('Das passt an dieser Stelle nicht.'), this.offset());
   }
 
   private peek(n = 0): string | undefined { return this.toks[this.p + n]?.v; }
@@ -112,9 +119,9 @@ class Parser {
     this.p++;
     return true;
   }
-  private missing(): ParseError { return new ParseError('Hier fehlt noch etwas.', this.offset()); }
+  private missing(): ParseError { return new ParseError(t('Hier fehlt noch etwas.'), this.offset()); }
   private separatorError(): ParseError {
-    return new ParseError('Trenne mehrere Werte mit ; statt mit einem Komma.', this.offset(), 'args');
+    return new ParseError(t('Trenne mehrere Werte mit ; statt mit einem Komma.'), this.offset(), 'args');
   }
 
   /** Schließende Klammern darf man am Ende der Formel oder eines Kästchens weglassen. */
@@ -123,14 +130,14 @@ class Parser {
     const next = this.peek();
     if (next === undefined || next === '}' || next === '\\to') return;
     if (next === ',') throw this.separatorError();
-    throw new ParseError('Hier fehlt eine schließende Klammer.', this.offset());
+    throw new ParseError(t('Hier fehlt eine schließende Klammer.'), this.offset());
   }
 
   /** Inhalt von {…} oder ein einzelnes Zeichen wie in \frac38. */
   private arg(): Expr {
     if (this.eat('{')) {
       const e = this.sum();
-      if (!this.eat('}')) throw new ParseError('Das passt an dieser Stelle nicht.', this.offset());
+      if (!this.eat('}')) throw new ParseError(t('Das passt an dieser Stelle nicht.'), this.offset());
       return e;
     }
     const v = this.peek();
@@ -157,7 +164,7 @@ class Parser {
   private variable(): string {
     const v = this.peek();
     const name = v === '\\imaginaryI' ? 'i' : v === '\\exponentialE' ? 'e' : v;
-    if (name === undefined || !isLetter(name)) throw new ParseError('Hier muss ein Buchstabe als Variable stehen.', this.offset());
+    if (name === undefined || !isLetter(name)) throw new ParseError(t('Hier muss ein Buchstabe als Variable stehen.'), this.offset());
     this.p++;
     return name;
   }
@@ -165,9 +172,16 @@ class Parser {
   private sum(): Expr {
     const terms = [this.term()];
     for (;;) {
-      if (this.eat('+')) terms.push(this.term());
-      else if (this.eat('-')) terms.push({ t: 'neg', x: this.term() });
-      else return terms.length === 1 ? terms[0]! : { t: 'add', a: terms };
+      const plus = this.eat('+');
+      if (plus || this.eat('-')) {
+        const next = this.term();
+        const signed: Expr = plus ? next : { t: 'neg', x: next };
+        // 200+19% meint 19 % von 200. Nur 10%+5% bleibt eine einfache Summe.
+        if (next.t === 'pct' && !(terms.length === 1 && terms[0]!.t === 'pct')) {
+          const before: Expr = terms.length === 1 ? terms[0]! : { t: 'add', a: [...terms] };
+          terms.splice(0, terms.length, { t: 'mul', a: [before, { t: 'add', a: [{ t: 'num', v: '1' }, signed] }], of: true });
+        } else terms.push(signed);
+      } else return terms.length === 1 ? terms[0]! : { t: 'add', a: terms };
     }
   }
 
@@ -214,12 +228,21 @@ class Parser {
   private postfix(): Expr {
     let e = this.primary();
     for (;;) {
-      if (this.eat('^')) e = { t: 'pow', b: e, e: this.arg() };
+      if (this.eat('\\degree') || this.circle()) e = { t: 'deg', x: e };
+      else if (this.eat('^')) e = { t: 'pow', b: e, e: this.arg() };
       else if (this.eat('!')) e = { t: 'fact', x: e };
       else if (this.eat('\\%')) e = { t: 'pct', x: e };
-      else if (this.peek() === '_') throw new ParseError('Ein tiefgestelltes Zeichen geht hier nicht.', this.offset());
+      else if (this.peek() === '_') throw new ParseError(t('Ein tiefgestelltes Zeichen geht hier nicht.'), this.offset());
       else return e;
     }
+  }
+
+  /** 30^{\circ} ist die LaTeX-Schreibweise von 30°. */
+  private circle(): boolean {
+    if (this.peek() !== '^') return false;
+    const n = this.peek(1) === '\\circ' ? 2 : this.peek(1) === '{' && this.peek(2) === '\\circ' && this.peek(3) === '}' ? 4 : 0;
+    this.p += n;
+    return n > 0;
   }
 
   private primary(): Expr {
@@ -251,11 +274,11 @@ class Parser {
       case '\\int': return this.integral();
       case '\\sum': case '\\prod': return this.series(v === '\\sum' ? 'sum' : 'prod');
       case '\\lim': return this.limit();
-      case D: throw new ParseError('dx gehört ans Ende eines Integrals.', tok.at);
-      case '=': throw new ParseError('Gleichungen löst du mit der Taste „Lösen“.', tok.at);
+      case D: throw new ParseError(t('dx gehört ans Ende eines Integrals.'), tok.at);
+      case '=': throw new ParseError(t('Gleichungen löst du mit der Taste „Lösen“.'), tok.at);
     }
-    if (OPERATORS.has(v)) throw new ParseError('Vor diesem Rechenzeichen fehlt etwas.', tok.at);
-    if (v.startsWith('\\') && v !== '\\placeholder') throw new ParseError('Dieses Zeichen kennt Kalkül nicht.', tok.at);
+    if (OPERATORS.has(v)) throw new ParseError(t('Vor diesem Rechenzeichen fehlt etwas.'), tok.at);
+    if (v.startsWith('\\') && v !== '\\placeholder') throw new ParseError(t('Dieses Zeichen kennt Kalkül nicht.'), tok.at);
     throw this.missing();
   }
 
@@ -271,13 +294,13 @@ class Parser {
     if (!isSeparator(this.peek() ?? '')) return { t: 'num', v: whole };
     if (!isDigit(this.peek(1) ?? '')) {
       if (this.peek() === ',' && this.peek(1) !== undefined) throw this.separatorError();
-      throw new ParseError('Nach dem Komma fehlt eine Ziffer.', this.offset());
+      throw new ParseError(t('Nach dem Komma fehlt eine Ziffer.'), this.offset());
     }
     this.p++;
     let digits = '';
     while (isDigit(this.peek() ?? '')) digits += this.toks[this.p++]!.v;
     if (isSeparator(this.peek() ?? '')) {
-      throw new ParseError('Eine Zahl darf nur ein Komma haben. Lass Tausenderpunkte weg.', this.offset());
+      throw new ParseError(t('Eine Zahl darf nur ein Komma haben. Lass Tausenderpunkte weg.'), this.offset());
     }
     return { t: 'num', v: `${whole || '0'}.${digits}` };
   }
@@ -292,7 +315,7 @@ class Parser {
     if (f.t === 'div' && f.n.t === 'num' && f.d.t === 'num' && [w.v, f.n.v, f.d.v].every((s) => /^\d+$/.test(s))) {
       return { t: 'mixed', w: w.v, n: f.n.v, d: f.d.v };
     }
-    throw new ParseError('Eine gemischte Zahl besteht aus drei ganzen Zahlen.', at);
+    throw new ParseError(t('Eine gemischte Zahl besteht aus drei ganzen Zahlen.'), at);
   }
 
   private parenthesis(): Expr {
@@ -330,7 +353,7 @@ class Parser {
     this.p++;
     if (name === 'Ans') return { t: 'ans' };
     const fn = NAME_ALIAS[name] ?? name;
-    if (!Object.hasOwn(ARITY, fn)) throw new ParseError(`Die Funktion „${name}“ gibt es nicht.`, at);
+    if (!Object.hasOwn(ARITY, fn)) throw new ParseError(t('Die Funktion „{name}“ gibt es nicht.', { name }), at);
     return this.call(fn as FnName);
   }
 
@@ -353,7 +376,7 @@ class Parser {
     if (base) a.push(base);
     const [min, max] = ARITY[name];
     if (a.length < min || a.length > max) {
-      throw new ParseError(`${name} braucht ${COUNT[min]}${min > 1 ? ', getrennt mit ;' : ''}.`, at, 'args');
+      throw new ParseError(t(min > 1 ? '{name} braucht zwei Werte, getrennt mit {sep}.' : '{name} braucht einen Wert.', { name: t(name), sep: numberFormat.value.decimal === '.' ? ',' : ';' }), at, 'args');
     }
     const e: Expr = { t: 'fn', n: name, a };
     return power ? { t: 'pow', b: e, e: power } : e;
@@ -407,7 +430,7 @@ class Parser {
     const bottom = exponent();
     this.p = start;
     if (rest[q] !== '}' || top === null || top !== bottom) {
-      throw new ParseError('Oben und unten muss dieselbe Ordnung der Ableitung stehen.', this.offset());
+      throw new ParseError(t('Oben und unten muss dieselbe Ordnung der Ableitung stehen.'), this.offset());
     }
     this.p = start + q + 1;
     return { v, k: top };
@@ -419,7 +442,7 @@ class Parser {
     this.p += 2;
     if (!this.eat('{')) throw this.missing();
     const at = this.offset();
-    if (this.variable() !== v || !this.eat('=')) throw new ParseError(`Schreibe die Stelle als ${v}=…`, at);
+    if (this.variable() !== v || !this.eat('=')) throw new ParseError(t('Schreibe die Stelle als {v}=…', { v }), at);
     const point = this.sum();
     if (!this.eat('}')) throw this.missing();
     return { t: 'diff', x, v, k, at: point };
@@ -442,11 +465,11 @@ class Parser {
       else if (this.eat('^')) hi = this.arg();
       else break;
     }
-    if (!lo !== !hi) throw new ParseError('Das Integral braucht beide Grenzen oder keine.', at);
+    if (!lo !== !hi) throw new ParseError(t('Das Integral braucht beide Grenzen oder keine.'), at);
     this.openIntegrals++;
     const v = this.integrationVariable();
     const x = this.within(v, () => (this.differentialAt(this.p) ? ({ t: 'num', v: '1' } as const) : this.sum()));
-    if (!this.differentialAt(this.p)) throw new ParseError(NO_DX, this.offset());
+    if (!this.differentialAt(this.p)) throw new ParseError(t(NO_DX), this.offset());
     this.p += 2;
     this.openIntegrals--;
     return lo && hi ? { t: 'int', x, v, lo, hi } : { t: 'int', x, v };
@@ -469,10 +492,10 @@ class Parser {
         return name;
       }
     }
-    throw new ParseError(NO_DX, this.end);
+    throw new ParseError(t(NO_DX), this.end);
   }
 
-  private series(t: 'sum' | 'prod'): Expr {
+  private series(kind: 'sum' | 'prod'): Expr {
     const at = this.offset();
     this.p++;
     let v: string | undefined;
@@ -482,21 +505,21 @@ class Parser {
       if (this.eat('_')) {
         if (!this.eat('{')) throw this.missing();
         v = this.variable();
-        if (!this.eat('=')) throw new ParseError('Schreibe unten die Laufvariable mit Startwert, zum Beispiel k=1.', this.offset());
+        if (!this.eat('=')) throw new ParseError(t('Schreibe unten die Laufvariable mit Startwert, zum Beispiel k=1.'), this.offset());
         lo = this.sum();
         if (!this.eat('}')) throw this.missing();
       } else if (this.eat('^')) hi = this.arg();
       else break;
     }
-    if (!v || !lo || !hi) throw new ParseError('Hier fehlen Startwert oder Endwert.', at);
-    return { t, x: this.within(v, () => this.term()), v, lo, hi };
+    if (!v || !lo || !hi) throw new ParseError(t('Hier fehlen Startwert oder Endwert.'), at);
+    return { t: kind, x: this.within(v, () => this.term()), v, lo, hi };
   }
 
   private limit(): Expr {
     this.p++;
     if (!this.eat('_') || !this.eat('{')) throw this.missing();
     const v = this.variable();
-    if (!this.eat('\\to')) throw new ParseError('Schreibe unten zum Beispiel x→0.', this.offset());
+    if (!this.eat('\\to')) throw new ParseError(t('Schreibe unten zum Beispiel x→0.'), this.offset());
     const to = this.limitPoint();
     return { t: 'lim', x: this.within(v, () => this.term()), v, ...to };
   }
@@ -518,14 +541,14 @@ class Parser {
     const inner = new Parser(this.toks.slice(this.p, stop), this.toks[stop]?.at ?? this.end);
     inner.bound = [...this.bound];
     const to = inner.sum();
-    if (inner.p < inner.toks.length) throw new ParseError('Das passt an dieser Stelle nicht.', inner.offset());
+    if (inner.p < inner.toks.length) throw new ParseError(t('Das passt an dieser Stelle nicht.'), inner.offset());
     this.p = end + 1;
     return { to, dir };
   }
 }
 
 function times(a: Expr, b: Expr): Expr {
-  const factors = (e: Expr) => (e.t === 'mul' ? e.a : [e]);
+  const factors = (e: Expr) => (e.t === 'mul' && !e.of ? e.a : [e]);
   return { t: 'mul', a: [...factors(a), ...factors(b)] };
 }
 
@@ -542,12 +565,18 @@ export function parse(latex: string): Result<Expr> {
 /** Zerlegt eine Gleichung in linke und rechte Seite; ohne = ist die rechte Seite 0. */
 export function parseEquation(latex: string): Result<[Expr, Expr]> {
   const sides = latex.split('=');
-  if (sides.length > 2) return { ok: false, error: { kind: 'syntax', message: 'Schreibe nur ein Gleichheitszeichen.' } };
+  if (sides.length > 2) return { ok: false, error: { kind: 'syntax', message: t('Schreibe nur ein Gleichheitszeichen.') } };
   if (sides.length === 2 && sides.some((s) => !s.trim()) && latex.trim() !== '=') {
-    return { ok: false, error: { kind: 'syntax', message: 'Eine Seite der Gleichung ist leer.' } };
+    return { ok: false, error: { kind: 'syntax', message: t('Eine Seite der Gleichung ist leer.') } };
   }
   const left = parse(sides[0]!);
   if (!left.ok) return left;
   const right = parse(sides[1] ?? '0');
   return right.ok ? { ok: true, value: [left.value, right.value] } : right;
+}
+
+/** Schreibweise zum Speichern: Komma als Dezimalzeichen, Semikolon zwischen Werten, unabhängig von der Einstellung. */
+export function canonical(latex: string): string {
+  const point = numberFormat.value.decimal === '.';
+  return latex.replace(/\{,\}|\\,|,|\\(?:left|right)\.|\.(?=\d)/g, (m) => (m === '.' ? '{,}' : m === ',' ? (point ? ';' : '{,}') : m));
 }
