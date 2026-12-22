@@ -1,36 +1,64 @@
 # Kalkül
 
-> **In Arbeit.** Es gibt noch keine fertige Version zum Herunterladen.
+[Deutsch](README.de.md)
 
-Ein wissenschaftlicher Taschenrechner für Windows, der exakt rechnet und sich wie ein echtes Gerät anfühlt.
+> **Work in progress.** There is no version to download yet.
 
-- **Rechnen:** Brüche, Wurzeln, Ableitungen, Integrale und Grenzwerte exakt, mit Vorschau beim Tippen
-- **Graph:** bis zu vier Funktionen, ziehen und zoomen mit Maus, Touchpad oder Finger, dazu Nullstellen, Extrempunkte und Schnittpunkte
-- **Lösen:** Gleichungen, auch mit Parametern
-- **Matrix:** Determinante, Inverse, Rang und Eigenwerte
-- **Hex:** 8 bis 64 Bit, jedes Bit lässt sich anklicken
-- **Python:** kleine Programme, SymPy ist dabei
+Kalkül is a scientific calculator for Windows. It works with exact values, so 1/3 stays 1/3 and √2 stays √2, and it shows the decimal value next to the result. It is meant for anyone who calculates: at school, at university or at work.
 
-Alles läuft auf dem eigenen Rechner, ohne Internet und ohne Konto.
+<!-- Screenshot, once docs/screenshot.png exists:
+![Kalkül with a calculation on the display](docs/screenshot.png)
+-->
 
-## Selbst bauen
+## What it does
 
-Nötig sind Windows 11, [Node.js](https://nodejs.org) ab Version 24, [Rust](https://rustup.rs) und die Visual Studio Build Tools mit C++.
+| Area | What it is for |
+|---|---|
+| Calculate | Fractions, roots, powers, logarithms, trigonometry and complex numbers, plus derivatives, integrals, limits, sums and products. With history and variables. |
+| Graph | Up to four functions in one plot, with zeros, extrema and intersections. Drag and zoom with mouse, touchpad or finger. |
+| Solve | Equations with one unknown, also with parameters. If there is no exact solution, Kalkül looks for approximate ones and says so. |
+| Table | Function values as a table |
+| Statistics | Data sets, regression and distributions |
+| Units | Conversion between units |
+| Constants | Physical constants to look up and use |
+| Matrix | Determinant, inverse, rank, eigenvalues and transpose for up to 5 × 5 |
+| Number bases | Decimal, hexadecimal, octal and binary with 8 to 64 bits, signed or unsigned. Every bit can be clicked. |
+| Python | Small programs, with SymPy included |
+
+Table, Statistics, Units and Constants are being built right now and may be incomplete.
+
+Kalkül runs entirely on your own computer, without internet access and without an account. The interface is written in German. An English version is being added.
+
+## Build from source
+
+You need Windows 11, [Node.js](https://nodejs.org) 24 or newer, [Rust](https://rustup.rs) and the Visual Studio Build Tools with the C++ workload.
 
 ```powershell
+git clone https://github.com/memduhtalha/kalkuel.git
+cd kalkuel
 npm ci
-npm run vendor
-npm run tauri build
+npx tauri build --no-bundle
 ```
 
-Das fertige Programm liegt danach in `src-tauri/target/release/kalkuel.exe`.
+The program is then at `src-tauri/target/release/kalkuel.exe`. The first build downloads Python packages and Rust crates, so it needs an internet connection.
 
-| Befehl | Zweck |
+Without `--no-bundle`, the command also creates an installer in `src-tauri/target/release/bundle/nsis`. For this, Tauri downloads the NSIS packaging tool.
+
+## Development
+
+| Command | Purpose |
 |---|---|
-| `npm run dev` | Oberfläche im Browser unter http://localhost:1420 |
-| `npm test` | automatische Tests |
-| `npm run licenses` | Lizenzliste neu erzeugen, bricht bei unerlaubten Lizenzen ab |
+| `npm run vendor` | puts Pyodide and SymPy into `public/pyodide`, needed once after `npm ci` |
+| `npm run dev` | interface in the browser at http://localhost:1420 |
+| `npm run tauri dev` | the app in its own window |
+| `npm test` | automated tests |
+| `npm run test:usage` | operates the interface in Microsoft Edge, while `npm run dev` is running |
+| `npm run licenses` | regenerates the license list and fails on licenses that are not allowed |
 
-## Lizenzen
+Kalkül is built with [Tauri](https://tauri.app), [Preact](https://preactjs.com) and [MathLive](https://mathlive.io). The exact math comes from [SymPy](https://www.sympy.org), which runs through [Pyodide](https://pyodide.org).
 
-Kalkül selbst steht unter der [MIT-Lizenz](LICENSE). Die Lizenzen der enthaltenen Bausteine stehen in [public/licenses.txt](public/licenses.txt) und in der App unter Einstellungen.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how the code is organized. Changes are listed in [CHANGELOG.md](CHANGELOG.md), and [SECURITY.md](SECURITY.md) describes how to report a vulnerability.
+
+## License
+
+Kalkül is available under the [MIT License](LICENSE). The licenses of the included components are in [public/licenses.txt](public/licenses.txt) and in the app's settings.

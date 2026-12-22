@@ -34,10 +34,31 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
+    "targets": ["nsis"],
     "icon": [
       "icons/icon.ico"
-    ]
+    ],
+    "publisher": "memduhtalha",
+    "homepage": "https://github.com/memduhtalha/kalkuel",
+    "copyright": "Copyright (c) 2026 memduhtalha",
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
+    "category": "Education",
+    "shortDescription": "Wissenschaftlicher Taschenrechner",
+    "longDescription": "Kalkül ist ein wissenschaftlicher Taschenrechner für Windows, der exakt rechnet und ohne Internet läuft.",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "languages": ["German", "English"],
+        "displayLanguageSelector": true
+      }
+    }
   },
   "mainBinaryName": "kalkuel"
 }

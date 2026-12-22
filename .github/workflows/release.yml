@@ -1,0 +1,81 @@
+name: Release
+
+# Builds the installer for a version tag and attaches it to a draft release.
+# The draft has to be checked and published by hand.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      # No caches here, so nothing from earlier runs ends up in the installer.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Tag matches the version numbers
+        run: |
+          $cargo = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $versions = [ordered]@{
+            'package.json' = (Get-Content package.json -Raw | ConvertFrom-Json).version
+            'src-tauri/tauri.conf.json' = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+            'src-tauri/Cargo.toml' = $cargo
+          }
+          foreach ($file in $versions.Keys) {
+            if ("v$($versions[$file])" -cne $env:TAG) { throw "$file has version $($versions[$file]), but the tag is $env:TAG" }
+          }
+
+      - name: Install npm packages
+        run: npm ci
+
+      - name: Licenses
+        run: npm run licenses:check
+
+      - name: Pyodide and SymPy
+        run: npm run vendor
+
+      - name: Tests
+        run: npm test
+
+      # Also type-checks and builds the interface, see beforeBuildCommand in tauri.conf.json.
+      - name: Build the installer
+        run: npx tauri build --ci
+
+      - name: Checksums
+        run: |
+          $built = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe)
+          if ($built.Count -ne 1) { throw "Expected one installer, found $($built.Count)" }
+          New-Item -ItemType Directory release | Out-Null
+          # Plain ASCII name, because GitHub changes special characters in file names.
+          $name = "kalkuel-$($env:TAG.Substring(1))-x64-setup.exe"
+          Copy-Item $built[0].FullName "release/$name"
+          $hash = (Get-FileHash "release/$name" -Algorithm SHA256).Hash.ToLower()
+          Set-Content release/SHA256SUMS.txt "$hash  $name`n" -NoNewline -Encoding ascii
+          Get-Content release/SHA256SUMS.txt
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $files = @(Get-ChildItem release -File | ForEach-Object FullName)
+          $notes = 'See CHANGELOG.md for the changes. The installer is not signed, so Windows may show a warning. SHA256SUMS.txt contains its checksum.'
+          gh release create $env:TAG $files --draft --verify-tag --title "Kalkül $($env:TAG.Substring(1))" --notes $notes

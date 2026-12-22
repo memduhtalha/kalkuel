@@ -1,0 +1,62 @@
+name: Bug
+description: Something does not work or a result is wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. You can write in English or German.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Calculate (Rechnen)
+        - Graph
+        - Solve (Lösen)
+        - Table (Tabelle)
+        - Statistics (Statistik)
+        - Units (Einheiten)
+        - Constants (Konstanten)
+        - Matrix
+        - Number bases (Zahlensysteme)
+        - Python
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: For a wrong result, please give the exact input and the angle setting (radians or degrees).
+      placeholder: |
+        1. Open Calculate
+        2. Type ...
+        3. Press Enter
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: Screenshots can be dragged into this field.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Version number or commit
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 25H2

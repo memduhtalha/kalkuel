@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      # Rust is preinstalled on the runner. Its version is part of the cache key.
+      - name: Rust version
+        id: rust
+        run: '"version=$(rustc --version)" >> $env:GITHUB_OUTPUT'
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            src-tauri/target
+          key: cargo-${{ runner.os }}-${{ steps.rust.outputs.version }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-${{ steps.rust.outputs.version }}-
+
+      - name: Install npm packages
+        run: npm ci
+
+      # Reads license texts from node_modules and from the crates, which cargo downloads if they are missing.
+      - name: Licenses
+        run: npm run licenses:check
+
+      - name: Pyodide and SymPy
+        run: npm run vendor
+
+      - name: Types
+        run: npx tsc --noEmit
+
+      - name: Tests
+        run: npm test
+
+      - name: Interface
+        run: npx vite build
+
+      # Tauri embeds dist at compile time, so this has to come after vite build.
+      - name: Rust
+        run: cargo check --locked --manifest-path src-tauri/Cargo.toml

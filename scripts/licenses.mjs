@@ -1,4 +1,6 @@
 // Schreibt public/licenses.txt: Lizenzen aller Bausteine, die in der fertigen App stecken.
+// Mit --check wird nichts geschrieben, sondern nur geprüft, ob die Datei noch stimmt (für CI).
+// Nötig sind node_modules (npm ci) und cargo; fehlende Rust-Pakete lädt cargo metadata selbst.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -63,8 +65,14 @@ const text = [
   ...parts.map((p) => `${p.name}  |  ${p.license}  |  ${p.source}`), '',
   ...[...byText].flatMap(([t, names]) => ['='.repeat(72), names.join(', '), '='.repeat(72), t, '']),
 ].join('\n');
-writeFileSync(join(root, 'public/licenses.txt'), text);
+const target = join(root, 'public/licenses.txt');
+const check = process.argv.includes('--check');
+// Git kann Zeilenenden umschreiben, das zählt nicht als Unterschied.
+const lines = (s) => s.replaceAll('\r\n', '\n');
+const stale = check && (!existsSync(target) || lines(readFileSync(target, 'utf8')) !== lines(text));
+if (!check) writeFileSync(target, text);
 console.log(`${parts.length} Bausteine, ${byText.size} Lizenztexte, ${(text.length / 1024).toFixed(0)} KB`);
 console.log('Arten:', [...new Set(parts.map((p) => p.license))].join(' | '));
 if (missing.length) console.log('Ohne eigenen Text:', missing.map((p) => `${p.name} (${p.license})`).join(', '));
 if (bad.length) { console.error('Nicht erlaubt:', bad.map((p) => `${p.name} (${p.license})`).join(', ')); process.exit(1); }
+if (stale) { console.error('public/licenses.txt ist veraltet, bitte "npm run licenses" ausführen und die Datei mit einchecken.'); process.exit(1); }
