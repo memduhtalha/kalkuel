@@ -1,0 +1,97 @@
+import type { MathfieldElement } from 'mathlive';
+import type { Action, Command } from './keys';
+import { moveRight, resetTyping } from './field';
+import { ans, mode, say } from './state';
+
+/** Das Formelfeld, in das die Tasten schreiben, solange kein anderes Textfeld den Fokus hat. */
+let field: MathfieldElement | null = null;
+const handlers = new Map<Command, () => void>();
+
+export const setField = (f: MathfieldElement | null) => (field = f);
+export const getField = () => (field?.isConnected ? field : null);
+/** Der offene Bildschirm bestimmt, was =, AC und ähnliche Tasten bei ihm tun. */
+export function onCommand(map: Partial<Record<Command, () => void>>): () => void {
+  for (const [c, f] of Object.entries(map)) handlers.set(c as Command, f);
+  return () => {
+    for (const [c, f] of Object.entries(map)) if (handlers.get(c as Command) === f) handlers.delete(c as Command);
+  };
+}
+export const handler = (c: Command) => handlers.get(c);
+
+export type TextField = HTMLInputElement | HTMLTextAreaElement;
+export function textField(): TextField | null {
+  const a = document.activeElement;
+  return a instanceof HTMLTextAreaElement || (a instanceof HTMLInputElement && a.type === 'text') ? a : null;
+}
+
+/** Über den Browser statt direkt am Wert, damit Strg+Z und ↶ alles zurückholen können. */
+function edit(t: TextField, text: string, from = t.selectionStart!, to = t.selectionEnd!): void {
+  t.focus();
+  t.setSelectionRange(from, to);
+  if (text) document.execCommand('insertText', false, text);
+  else if (from !== to) document.execCommand('delete');
+}
+
+/** Hoch oder runter in einem mehrzeiligen Text, möglichst in derselben Spalte. */
+function moveLine(t: TextField, step: 1 | -1): void {
+  const lines = t.value.split('\n');
+  const before = t.value.slice(0, t.selectionStart!).split('\n');
+  const row = before.length - 1;
+  const next = Math.max(0, Math.min(lines.length - 1, row + step));
+  const at = lines.slice(0, next).reduce((s, l) => s + l.length + 1, 0) + Math.min(before[row]!.length, lines[next]!.length);
+  t.setSelectionRange(at, at);
+}
+
+export const continues = (value: string) => value === '' && mode.value === 'Rechnen' && ans.value !== null;
+
+export function insert(a: Extract<Action, { tex: string }>): void {
+  const t = textField();
+  if (t) {
+    const text = t.dataset.decimal === ',' && a.text === '.' ? ',' : a.text;
+    // Zahlenfelder nehmen nur, was in eine Zahl gehört.
+    if (!text || (t.dataset.only === 'number' && !/^[\d.,/-]$/.test(text))) return say('Diese Taste geht hier nicht');
+    edit(t, text);
+    if (text === '()') t.setSelectionRange(t.selectionStart! - 1, t.selectionStart! - 1);
+    return;
+  }
+  const f = getField();
+  if (!f) return;
+  f.focus();
+  resetTyping();
+  let { tex } = a;
+  // Mit leerem Feld geht es wie bei jedem Taschenrechner mit dem letzten Ergebnis weiter.
+  if (continues(f.value) && /^(\\cdot|\\div|\+|#@|!|\\%)/.test(tex)) f.insert('\\mathrm{Ans}', { format: 'latex', selectionMode: 'after' });
+  // Steht die ganze Zahl schon da, fehlt nur noch der Bruch.
+  if (tex.startsWith('#?\\!') && /\d$/.test(f.getValue(f.position - 1, f.position))) tex = tex.slice(2);
+  // Beim Integral beginnt die Eingabe im Integranden, die Grenzen sind freiwillig.
+  f.insert(tex, { format: 'latex', selectionMode: tex.includes('#') ? 'placeholder' : 'after', scrollIntoView: true });
+}
+
+export const settled = () => new Promise<void>((done) => setTimeout(done, 20));
+
+const MOVES = { left: 'moveToPreviousChar', right: 'moveToNextChar', up: 'moveUp', down: 'moveDown', back: 'deleteBackward', undo: 'undo', redo: 'redo' } as const;
+
+/** Führt einen Bearbeitungsbefehl im aktiven Feld aus. false: das Feld kann damit nichts anfangen. */
+export function editCommand(c: Command): boolean {
+  const t = textField();
+  if (t) {
+    const s = t.selectionStart!;
+    const e = t.selectionEnd!;
+    if (c === 'left' || c === 'right') t.setSelectionRange(...(([p]) => [p!, p!] as [number, number])([Math.max(0, c === 'left' ? s - 1 : e + 1)]));
+    else if (c === 'back') edit(t, '', s === e ? Math.max(0, s - 1) : s, e);
+    else if (c === 'clear') edit(t, '', 0, t.value.length);
+    else if (c === 'undo' || c === 'redo') document.execCommand(c);
+    else if ((c === 'up' || c === 'down') && t instanceof HTMLTextAreaElement) moveLine(t, c === 'up' ? -1 : 1);
+    else return false;
+    return true;
+  }
+  const f = getField();
+  if (!f) return false;
+  if (c in MOVES) {
+    f.focus();
+    if (c === 'right') moveRight(f);
+    else f.executeCommand(MOVES[c as keyof typeof MOVES]);
+    return true;
+  }
+  return false;
+}

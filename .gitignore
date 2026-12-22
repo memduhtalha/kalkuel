@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-app/
+public/pyodide/
+src-tauri/target/
+src-tauri/gen/schemas/
+.superpowers/
+test-results/
+playwright-report/
+fertig/

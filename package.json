@@ -1,0 +1,33 @@
+{
+  "name": "kalkuel",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "vendor": "node scripts/fetch-vendor.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:usage": "node tests/usage.mjs",
+    "licenses": "node scripts/licenses.mjs",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@preact/signals": "2.12.0",
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-window-state": "2.5.1",
+    "mathlive": "0.111.4",
+    "preact": "11.3.0",
+    "pyodide": "314.0.8"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@tauri-apps/cli": "2.13.0",
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}
