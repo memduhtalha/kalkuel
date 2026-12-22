@@ -1,18 +1,19 @@
-.table .fns{border:0;grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:.1em;column-gap:.7em}
-.table .range{padding:.2em .4em .35em;border-bottom:var(--px) solid var(--line)}
-.range label{display:flex;align-items:center;gap:.35em;flex:1 1 0;min-width:0;color:var(--soft)}.range input{width:100%;flex:1;color:var(--ink)}
-.view input[aria-invalid]{box-shadow:0 0 0 max(var(--px)*2,1.5px) var(--warn);background:#fdf0ec}
-.table .error,.table .note{padding:.25em .7em;margin:0;line-height:1.3}
-.copy{position:relative;flex:none}.copy .icon:disabled{opacity:.4}
-.choices{position:absolute;right:0;top:calc(100% + .2em);z-index:4;display:grid;background:#fff;border-radius:.4em;padding:.25em;white-space:nowrap;box-shadow:0 0 0 var(--px) #a9bdb6,0 .4em 1em rgba(0,0,0,.22)}
-.choices button{padding:.45em .8em;border-radius:.3em;text-align:left}.choices button:hover{background:var(--tint)}
-.values{scroll-padding-block:1.95em 2.6em}.values:focus-visible{outline-offset:-2px}
-.values table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
-.values th,.values td{text-align:right;padding:.24em .8em;white-space:nowrap;border-bottom:var(--px) solid var(--line);user-select:text}
-.values th{position:sticky;top:0;z-index:2;background:#e6ece9;font-weight:600}
-.values tbody tr:hover td{background:#eef4f1}.values tbody tr[aria-selected=true] td{background:var(--tint);font-weight:600}
-.values td:first-child{position:relative;color:var(--soft)}.values tr[aria-selected=true] td:first-child{color:var(--ink)}
-.values tr[aria-selected=true] td:first-child::before{content:"";position:absolute;left:.4em;top:calc(50% - .32em);border:.32em solid transparent;border-left:.45em solid var(--mark);border-right:0}
-.values tfoot td{position:sticky;bottom:0;z-index:2;background:var(--paper);border-top:var(--px) solid var(--mark);border-bottom:0;font-weight:600;white-space:nowrap}
-.values tfoot td:first-child{position:sticky;padding:.25em .4em}.values th:first-child{width:28%}.values tfoot input{width:100%;min-width:4.5em;max-width:9em;text-align:right}.values tfoot .error{font-weight:400;white-space:normal;text-align:left}
-.values sup{font-size:.75em;line-height:0}
+/* Kopf: Schritt über der x-Spalte, jede Funktion über ihren Werten. Das Feld mit dem Cursor wird breiter. */
+.table .heads{flex:none;display:flex;align-items:stretch;border-bottom:var(--px) solid var(--line);background:var(--raise)}
+.table .step{flex:none;width:6.4em;display:flex;align-items:center;gap:.3em;padding:0 .3em 0 .9em;color:var(--soft);white-space:nowrap}
+.table .step input{flex:1;width:100%;border:0;padding:.3em .2em;color:var(--ink)}
+.table .fn{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:.1em;padding-left:.5em;border-left:var(--px) solid var(--line);transition:flex-grow .16s ease-out}
+.table .fn:focus-within{flex-grow:1.6;background:var(--tint)}.table .fn b{color:var(--fn);font-weight:600}
+.table .fn .math-input{flex:1;border:0;overflow:hidden}.table .fn .math-input:focus-within{box-shadow:inset 0 calc(-1*max(var(--px)*2,1.5px)) 0 var(--hot)}.table .fn math-field{font-size:1.15em;min-height:1.75em}
+.table .hint{font-size:.9em}
+.table .error{margin:0;padding:.2em .9em}
+/* Messblatt: Teilstriche am Rand, die Cursorzeile steht still */
+.table .values{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:hidden;font-variant-numeric:tabular-nums}
+.table .v-row{position:relative;flex:none;display:flex;align-items:center;height:1.85em;border-bottom:var(--px) solid var(--line);cursor:default}
+.table .v-row>span{flex:1 1 0;min-width:0;padding:0 .9em 0 .2em;text-align:right;white-space:nowrap;overflow:hidden}.table .v-row>.x{flex:none;width:6.4em;padding-right:.6em;color:var(--soft)}
+.table .v-row::before{content:"";position:absolute;left:0;bottom:calc(-1*var(--px));width:.45em;border-bottom:var(--px) solid var(--soft)}.table .fifth::before{width:.95em;border-color:var(--ink)}
+.table .v-row:not(.now)>span{opacity:calc(1 - var(--far)*.35)}
+.table .now{background:var(--tint);border-bottom:max(var(--px)*2,1.5px) solid var(--hot)}.table .now::before{display:none}
+.table .now>.x{color:var(--ink)}.table .now input{width:100%;border:0;padding:0;background:none;box-shadow:none;text-align:right}
+.table .now .at{color:var(--mark);font-weight:600}.table .now .at input{color:var(--mark)}
+.table sup{font-size:.72em;line-height:0}

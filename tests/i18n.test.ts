@@ -13,7 +13,7 @@ test.each(files)('%s ist ganz übersetzt', (file) => {
   expect(missing([...code.matchAll(/\bt\(\s*'((?:[^'\\]|\\.)*)'/g)].map((m) => unescape(m[1]!)))).toEqual([]);
 });
 test('Meldungen des exakten Kerns sind übersetzt', () => {
-  const code = readFileSync('src/engine/exact.py', 'utf8');
+  const code = readdirSync('src/engine').filter((f) => f.endsWith('.py')).map((f) => readFileSync(`src/engine/${f}`, 'utf8')).join('\n');
   const texts = [...code.matchAll(/(?:CalcError\("\w+",|notes\.add\(|"text"\] =|"message":|RuntimeError\()\s*"([^"]+)"/g)].map((m) => m[1]!);
   expect(texts.length).toBeGreaterThan(20);
   expect(missing(texts)).toEqual([]);

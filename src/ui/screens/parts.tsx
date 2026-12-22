@@ -50,12 +50,3 @@ export function useWidth() {
   }, []);
   return [ref, width] as const;
 }
-
-/** Zum nächsten Eingabefeld in `root`. false: es war schon das letzte. */
-export function nextInput(root: ParentNode, focus: (el: HTMLElement) => void): boolean {
-  const all = [...root.querySelectorAll<HTMLElement>('math-field, input[type=text]')];
-  const next = all.indexOf(document.activeElement as HTMLElement) + 1;
-  const el = all[next % all.length];
-  if (el) focus(el);
-  return next < all.length;
-}

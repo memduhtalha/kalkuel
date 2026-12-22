@@ -9,7 +9,7 @@ import { AREAS, type Mode } from './areas';
 import type { SoundStyle } from './sound';
 
 export type { Mode };
-export type Sheet = 'welcome' | 'menu' | 'history' | 'vars' | 'search' | 'help' | 'settings' | 'licenses' | null;
+export type Sheet = 'welcome' | 'menu' | 'history' | 'vars' | 'search' | 'help' | 'settings' | 'licenses' | 'steps' | 'insight' | 'unitpicker' | null;
 
 export interface Entry {
   id: number;
@@ -20,6 +20,8 @@ export interface Entry {
   plusC: boolean;
   notes: string[];
   decimal: boolean;
+  /** Ans zum Zeitpunkt der Rechnung, damit der Lösungsweg auch später stimmt. */
+  before?: Expr | null;
 }
 export interface Stored { latex: string; expr: Expr }
 
@@ -93,9 +95,17 @@ const blank = () => Array.from({ length: 5 }, () => Array.from({ length: 5 }, ()
 const example = blank();
 [example[0]![0], example[0]![1], example[1]![0], example[1]![1]] = ['2', '1', '1', '3'];
 export const matrix = signal<MatrixInput>(saved.matrix ?? { rows: 2, cols: 2, cells: example });
+export const matrixB = persisted<MatrixInput>('matrixB', { rows: 2, cols: 2, cells: example });
 export const bits = signal<BitsInput>(saved.bits ?? { value: '182', width: 8, signed: false });
 
 export const second = signal(false);
+/** Buchstabenebene und Umschalttaste für einen Buchstaben. */
+export const abc = signal(false);
+/** Der Cursor steht in einem Hex-Feld. */
+export const hexKeys = signal(false);
+export const shift = signal(false);
+/** Anzeige: dunkles Glas oder matte Tageslichtanzeige. */
+export const screenTheme = persisted<'nacht' | 'tag'>('screen', 'nacht');
 /** Beim allerersten Start kommt eine kurze Begrüßung. */
 const welcomed = persisted('welcome', Object.keys(saved).length > 0);
 export const sheet = signal<Sheet>(welcomed.value ? null : 'welcome');

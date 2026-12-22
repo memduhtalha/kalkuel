@@ -1,10 +1,14 @@
 """Exakter Rechenkern. Nimmt Formelbäume als JSON an und antwortet mit LaTeX und Näherungswert."""
+import importlib
 import io
 import json
 import math
 import random
+import re
 import time
 from contextlib import redirect_stdout
+from fractions import Fraction
+from functools import lru_cache
 
 import sympy as sp
 
@@ -76,12 +80,17 @@ class Builder:
 
     def on_var(self, e):
         stored = self.env["vars"].get(e["n"])
-        return Builder({"vars": {}, "ans": None}, self.angle).build(stored) if stored else symbol(e["n"])
+        return type(self)({"vars": {}, "ans": None}, self.angle).build(stored) if stored else symbol(e["n"])
 
     def on_ans(self, _e):
         if not self.env.get("ans"):
             raise CalcError("math", "Es gibt noch kein letztes Ergebnis.")
-        return Builder({"vars": {}, "ans": None}, self.angle).build(self.env["ans"])
+        return type(self)({"vars": {}, "ans": None}, self.angle).build(self.env["ans"])
+
+    def on_unit(self, _e):
+        raise CalcError("math", "Einheiten gehen hier nicht. Rechne mit ihnen im Bereich Rechnen.")
+
+    on_to = on_unit
 
     def on_const(self, e):
         return {"e": sp.E, "i": sp.I, "pi": sp.pi, "inf": sp.oo}[e["n"]]
@@ -223,8 +232,8 @@ class Builder:
 def tidy(r):
     """Kürzere Schreibweise, wenn sie ohne langes Suchen zu haben ist."""
     if r.is_number and not r.has(sp.Float):
-        r = sp.nsimplify(r) if r.is_Rational else sp.radsimp(sp.expand_complex(r) if r.has(sp.I) else r)
-        return r
+        # Getippte Dezimalzahlen bleiben, wie sie sind: 1,4142135624 ist nicht √2.
+        return r if r.is_Rational else sp.radsimp(sp.expand_complex(r) if r.has(sp.I) else r)
     return min((r, sp.factor_terms(r), sp.together(r)), key=sp.count_ops)
 
 
@@ -263,9 +272,423 @@ def adds_constant(e):
     return False
 
 
+# Rechnen mit Einheiten. Werte stehen intern in SI, `shown` merkt sich die geschriebenen Einheiten.
+# Größenart: Hochzahlen von m, kg, s, A, K, mol, bit, rad.
+BASE = ("m", "kg", "s", "A", "K", "mol", "bit", "rad")
+PREFIX = {"p": -12, "n": -9, "µ": -6, "m": -3, "": 0, "h": 2, "k": 3, "M": 6, "G": 9}
+# Einheiten, die Kalkül selbst wählt, mit erlaubten Vorsätzen. Der Test vergleicht sie mit units.ts.
+NAMED = {
+    (1, 1, -2, 0, 0, 0, 0, 0): ("N", " mkM"), (2, 1, -2, 0, 0, 0, 0, 0): ("J", " kMG"), (2, 1, -3, 0, 0, 0, 0, 0): ("W", " mkMG"),
+    (-1, 1, -2, 0, 0, 0, 0, 0): ("Pa", " hkM"), (0, 0, 1, 1, 0, 0, 0, 0): ("C", " pnµm"), (2, 1, -3, -1, 0, 0, 0, 0): ("V", " µmk"),
+    (2, 1, -3, -2, 0, 0, 0, 0): ("Ω", " mkM"), (-2, -1, 4, 2, 0, 0, 0, 0): ("F", " pnµm"), (2, 1, -2, -2, 0, 0, 0, 0): ("H", " µm"),
+    (0, 1, -2, -1, 0, 0, 0, 0): ("T", " µm"), (0, 0, 0, 1, 0, 0, 0, 0): ("A", " µmk"), (0, 0, -1, 0, 0, 0, 0, 0): ("Hz", " mkMG"),
+}
+HOURS = {"J": ("Wh", " kM"), "C": ("Ah", " m")}
+KINDS = {
+    (1, 0, 0, 0, 0, 0, 0, 0): "Länge", (2, 0, 0, 0, 0, 0, 0, 0): "Fläche", (3, 0, 0, 0, 0, 0, 0, 0): "Volumen", (0, 1, 0, 0, 0, 0, 0, 0): "Masse",
+    (0, 0, 1, 0, 0, 0, 0, 0): "Zeit", (1, 0, -1, 0, 0, 0, 0, 0): "Geschwindigkeit", (0, 0, 0, 0, 1, 0, 0, 0): "Temperatur", (0, 0, 0, 0, 0, 0, 1, 0): "Datenmenge",
+    (0, 0, 0, 0, 0, 0, 0, 1): "Winkel", (0, 0, 0, 0, 0, 1, 0, 0): "Stoffmenge", (1, 1, -2, 0, 0, 0, 0, 0): "Kraft", (2, 1, -2, 0, 0, 0, 0, 0): "Energie",
+    (2, 1, -3, 0, 0, 0, 0, 0): "Leistung", (-1, 1, -2, 0, 0, 0, 0, 0): "Druck", (0, 0, 1, 1, 0, 0, 0, 0): "Ladung", (2, 1, -3, -1, 0, 0, 0, 0): "Spannung",
+    (2, 1, -3, -2, 0, 0, 0, 0): "Widerstand", (-2, -1, 4, 2, 0, 0, 0, 0): "Kapazität", (2, 1, -2, -2, 0, 0, 0, 0): "Induktivität", (0, 1, -2, -1, 0, 0, 0, 0): "Magnetische Flussdichte",
+    (0, 0, 0, 1, 0, 0, 0, 0): "Stromstärke", (0, 0, -1, 0, 0, 0, 0, 0): "Frequenz",
+}
+TURN, LENGTH, RATE, SPIN = (0,) * 7 + (1,), (1,) + (0,) * 7, (0, 0, -1, 0, 0, 0, 0, 0), (0, 0, -1, 0, 0, 0, 0, 1)
+
+
+@lru_cache(maxsize=None)
+def factor(text):
+    r = sp.Integer(1)
+    for op, v in re.findall(r"([*/]?)([\d.]+|pi)", text):
+        x = sp.pi if v == "pi" else sp.Rational(v)
+        r = r / x if op == "/" else r * x
+    return r
+
+
+class Atom:
+    """Eine geschriebene Einheit wie km."""
+
+    def __init__(self, name, size, dim, zero=None):
+        self.name, self.size, self.dim, self.zero = name, size, tuple(dim), zero
+
+
+def unit_axis(i):
+    return tuple(int(k == i) for k in range(8))
+
+
+KELVIN = Atom("K", sp.Integer(1), unit_axis(4))
+FUEL = Atom("l/100km", sp.Rational(1, 10**8), (2,) + (0,) * 7)
+
+
+class Quantity:
+    """fixed: Einheit nach dem Pfeil, bleibt wie geschrieben. temp: 'raw' ist ein °C ohne Zahl davor, 'point' eine Temperatur auf der Skala, 'diff' ein Temperaturunterschied."""
+
+    def __init__(self, value, dim, shown=None, temp=None, fixed=False):
+        self.value, self.dim, self.shown, self.temp, self.fixed = value, dim, shown, temp, fixed
+
+
+def quantity(value, dim, shown=None, temp=None):
+    if any(dim[i] for i in (0, 1, 3, 4, 5, 6)) and dim[7]:
+        # 5 rad/s · 2 m sind 10 m/s: neben anderen Größen zählt der Winkel nicht.
+        dim = dim[:7] + (0,)
+        shown = [x for x in shown if x[0].dim != TURN] if shown else None
+        if shown and any(a.dim[7] for a, _ in shown):
+            shown = None
+    return Quantity(value, dim, shown, temp) if any(dim) else value
+
+
+def merge(a, b, sign):
+    if a is None or b is None:
+        return None
+    out = list(a)
+    for u, p in b:
+        i = next((i for i, (w, _) in enumerate(out) if w.dim == u.dim), None)
+        if i is None:
+            out.append((u, sign * p))
+        else:
+            out[i] = (out[i][0], out[i][1] + sign * p)
+    return [x for x in out if x[1]]
+
+
+def size_of(shown):
+    return sp.Mul(*(a.size ** sp.Rational(Fraction(p)) for a, p in shown))
+
+
+def ready_made(dim, size):
+    """Fertige Einheit mit genau dieser Größe, zum Beispiel kWh für kW·h."""
+    if dim not in NAMED:
+        return None
+    own = NAMED[dim]
+    for (name, prefixes), one in ((own, 1), (HOURS.get(own[0], ("", "")), 3600)):
+        for p in prefixes:
+            if size == one * sp.Integer(10) ** PREFIX[p.strip()]:
+                return [(Atom(p.strip() + name, size, dim), 1)]
+    return None
+
+
+def scaled(dim, value):
+    """Selbst gewählte Einheit; sehr große und kleine Werte bekommen einen Vorsatz."""
+    name, prefixes = NAMED[dim]
+    try:
+        v = abs(float(value))
+    except TypeError:
+        v = 1
+    steps = sorted((PREFIX[p.strip()], p.strip()) for p in prefixes if p != "h")
+    exp, p = (0, "") if v == 0 or 0.01 <= v < 10_000 else next(((e, p) for e, p in reversed(steps) if v >= 10**e), steps[0])
+    return [(Atom(p + name, sp.Integer(10) ** exp, dim), 1)]
+
+
+def effort(shown):
+    return sum(abs(p) for _, p in shown)
+
+
+def choose(q):
+    """Die Einheit fürs Ergebnis: möglichst die geschriebene, N statt kg·m/s²."""
+    dim, shown = q.dim, q.shown
+    if shown and any(Fraction(p).denominator > 1 for _, p in shown) and all(Fraction(p).denominator == 1 for p in dim):
+        shown = None
+    if shown and len(shown) == 1 and dim != RATE:
+        return shown
+    if shown:
+        volume, road = [next((x for x in shown if x[0].dim == d), None) for d in ((3,) + (0,) * 7, LENGTH)]
+        fuel = len(shown) == 2 and volume and road and road[0].name in ("km", "mi") and volume[1] == -road[1]
+        if fuel:
+            return [(FUEL, 1)] if (volume[0].name, road[0].name, volume[1]) == ("l", "km", 1) else shown
+        hit = ready_made(dim, size_of(shown))
+        if hit or len(shown) == 1:
+            return hit or shown
+    if dim in NAMED and dim != RATE:
+        return scaled(dim, q.value)
+    known = {a.dim: a for a, _ in shown or ()}
+    base = [(known.get(unit_axis(i)) or Atom(BASE[i], sp.Integer(1), unit_axis(i)), p) for i, p in enumerate(dim) if p]
+    mixed = not shown or all(not any(a.dim[1:]) for a, _ in shown) or any(a.dim == RATE for a, _ in shown)
+    return base if mixed or effort(base) < effort(shown) else shown
+
+
+def unit_latex(shown, plain=False):
+    def one(a, p):
+        name = "\\degree" if a.name == "°" else f"\\mathrm{{{a.name}}}"
+        if plain:
+            name = a.name
+        p = Fraction(p)
+        if p == 1:
+            return name
+        if plain:
+            return name + "".join("⁻⁰¹²³⁴⁵⁶⁷⁸⁹"["-0123456789".index(c)] if c in "-0123456789" else c for c in str(p))
+        return f"{name}^{{{p}}}" if p.denominator == 1 else f"{name}^{{{'-' if p < 0 else ''}\\frac{{{abs(p.numerator)}}}{{{p.denominator}}}}}"
+
+    dot = "·" if plain else "\\cdot "
+    top = [one(a, p) for a, p in shown if p > 0]
+    if not top:
+        return dot.join(one(a, p) for a, p in shown)
+    bottom = [one(a, -p) for a, p in shown if p < 0]
+    under = dot.join(bottom)
+    return dot.join(top) + (f"/({under})" if len(bottom) > 1 else f"/{under}" if bottom else "")
+
+
+def kind(q):
+    if not isinstance(q, Quantity):
+        return "reine Zahl"
+    return KINDS.get(q.dim) or unit_latex(choose(q), plain=True)
+
+
+def has_unit(e, env):
+    if isinstance(e, list):
+        return any(has_unit(v, env) for v in e)
+    if not isinstance(e, dict):
+        return False
+    stored = env["vars"].get(e["n"]) if e.get("t") == "var" else env.get("ans") if e.get("t") == "ans" else None
+    return e.get("t") in ("unit", "to") or has_unit(list(e.values()), env) or bool(stored) and has_unit(stored, env)
+
+
+class UnitBuilder(Builder):
+    """Rechnet wie Builder und achtet dabei auf die Größenart. Ohne Einheit bleibt alles eine gewöhnliche Zahl."""
+
+    def on_unit(self, e):
+        a = Atom(e["n"], factor(e["f"]), e["d"], sp.Rational(e["o"]) if e.get("o") else None)
+        return Quantity(a.size, a.dim, [(a, 1)], "raw" if a.zero is not None else None)
+
+    def plain(self, x, message, **args):
+        if isinstance(x, Quantity):
+            raise CalcError("math", message, **args)
+        return x
+
+    def factor_of(self, q):
+        """Beim Malnehmen und Teilen steht °C für einen Unterschied; mit einer Zahl davor ist es nicht eindeutig."""
+        if not isinstance(q, Quantity):
+            return Quantity(q, (0,) * 8, [])
+        if q.temp == "point":
+            raise CalcError("math", "Mit {unit} kann man nicht eindeutig malnehmen oder teilen. Nimm K.", unit=q.shown[0][0].name)
+        return Quantity(q.value, q.dim, [(KELVIN, 1)]) if q.temp == "raw" else q
+
+    def warm(self, value, atom):
+        if value.is_negative:
+            raise CalcError("math", "So kalt kann es nicht werden. Der absolute Nullpunkt liegt bei −273,15 °C.")
+        return Quantity(value, KELVIN.dim, [(atom, 1)], "point")
+
+    def on_neg(self, e):
+        q = self.build(e["x"])
+        if not isinstance(q, Quantity):
+            return -q
+        if q.temp == "point":
+            a = q.shown[0][0]
+            return self.warm(2 * a.zero * a.size - q.value, a)
+        return Quantity(-q.value, q.dim, q.shown, q.temp)
+
+    def on_add(self, e):
+        # Ein Minus nach dem ersten Glied zieht ab: 20 °C − 15 °C ist ein Unterschied.
+        parts = [(-1, self.build(x["x"])) if i and x["t"] == "neg" else (1, self.build(x)) for i, x in enumerate(e["a"])]
+        if not any(isinstance(q, Quantity) for _, q in parts):
+            return sp.Add(*(s * q for s, q in parts))
+        total = None
+        for s, q in parts:
+            if not isinstance(q, Quantity) and q == 0:
+                continue
+            total = self.plus(total, s, q)
+        return total
+
+    def plus(self, a, s, b):
+        if a is None:
+            return b if s > 0 else self.on_neg_value(b)
+        self.same(a, b, "{a} und {b} lassen sich nicht zusammenzählen.")
+        if not isinstance(a, Quantity):
+            return a + s * b
+        value, temps = a.value + s * b.value, (a.temp == "point", b.temp == "point")
+        if all(temps):
+            if s > 0:
+                raise CalcError("math", "Zwei Temperaturen in {unit} kann man nicht zusammenzählen. Nimm K für den Unterschied.", unit=b.shown[0][0].name)
+            return Quantity(value, a.dim, [(KELVIN, 1)], "diff")
+        if temps[0] or (temps[1] and s > 0):
+            return self.warm(value, (a if temps[0] else b).shown[0][0])
+        if temps[1]:
+            return Quantity(value, a.dim, [(KELVIN, 1)], "diff")
+        return Quantity(value, a.dim, a.shown or b.shown, a.temp or b.temp)
+
+    def on_neg_value(self, q):
+        return Quantity(-q.value, q.dim, q.shown, q.temp) if isinstance(q, Quantity) else -q
+
+    def same(self, a, b, message):
+        if getattr(a, "dim", None) != getattr(b, "dim", None):
+            if not isinstance(a, Quantity):
+                a, b = b, a
+            raise CalcError("math", message, a=kind(a), b=kind(b))
+
+    def on_mul(self, e):
+        if e.get("of"):
+            self.notes.add("Prozent vom Wert davor")
+        return self.times(self.all(e["a"]))
+
+    def times(self, all_):
+        raw = [q for q in all_ if isinstance(q, Quantity) and q.temp == "raw"]
+        plain = [q for q in all_ if not isinstance(q, Quantity)]
+        if raw and plain:
+            a = raw[0].shown[0][0]
+            if len(all_) > len(plain) + 1:
+                raise CalcError("math", "Mit {unit} kann man nicht eindeutig malnehmen oder teilen. Nimm K.", unit=a.name)
+            return self.warm((sp.Mul(*plain) + a.zero) * a.size, a)
+        value, dim, shown, temps = sp.Integer(1), (0,) * 8, [], [q.temp for q in all_ if isinstance(q, Quantity)]
+        for q in map(self.factor_of, all_):
+            value, dim, shown = value * q.value, tuple(x + y for x, y in zip(dim, q.dim)), merge(shown, q.shown, 1)
+        return quantity(value, dim, shown, "diff" if temps == ["diff"] else None)
+
+    def on_div(self, e):
+        n, d = self.build(e["n"]), self.build(e["d"])
+        if not isinstance(n, Quantity) and not isinstance(d, Quantity):
+            return super().on_div(e)
+        n, d = self.factor_of(n), self.factor_of(d)
+        if d.value.is_zero or sp.simplify(d.value) == 0:
+            raise CalcError("math", "Durch 0 kann man nicht teilen.")
+        return quantity(n.value / d.value, tuple(x - y for x, y in zip(n.dim, d.dim)), merge(n.shown, d.shown, -1))
+
+    def raised(self, b, p):
+        self.plain(p, "Eine Hochzahl darf keine Einheit haben.")
+        if not isinstance(b, Quantity):
+            return power(b, p)
+        if not p.is_Rational:
+            raise CalcError("math", "Mit einer Einheit geht als Hochzahl nur eine feste ganze Zahl oder ein Bruch.")
+        b, f = self.factor_of(b), Fraction(int(p.p), int(p.q))
+        return quantity(power(b.value, p), tuple(x * f for x in b.dim), [(a, k * f) for a, k in b.shown] if b.shown is not None else None)
+
+    def on_pow(self, e):
+        return self.raised(self.build(e["b"]), self.build(e["e"]))
+
+    def on_root(self, e):
+        n = self.plain(self.build(e["n"]), "Eine Hochzahl darf keine Einheit haben.")
+        if n == 0:
+            raise CalcError("math", "Eine nullte Wurzel gibt es nicht.")
+        return self.raised(self.build(e["x"]), 1 / n)
+
+    def on_pct(self, e):
+        return self.times([self.build(e["x"]), sp.Rational(1, 100)])
+
+    def on_deg(self, e):
+        return self.plain(self.build(e["x"]), "Vor dem Gradzeichen steht eine reine Zahl.") * sp.pi / 180 / self.turn
+
+    def on_fact(self, e):
+        self.plain(self.build(e["x"]), "{name} braucht eine reine Zahl ohne Einheit.", name="Fakultät")
+        return super().on_fact(e)
+
+    def on_fn(self, e):
+        name, a = e["n"], self.all(e["a"])
+        if not any(isinstance(q, Quantity) for q in a):
+            return self.apply(name, a)
+        x = a[0]
+        if name in ("sin", "cos", "tan", "cot", "sec", "csc"):
+            if x.dim != TURN:
+                raise CalcError("math", "{name} braucht einen Winkel oder eine reine Zahl.", name=name)
+            return self.apply(name, [x.value / self.turn])
+        if name in ("min", "max"):
+            for q in a[1:]:
+                self.same(x, q, "{a} und {b} lassen sich nicht vergleichen.")
+            return Quantity(self.apply(name, [q.value for q in a]), x.dim, x.shown, x.temp)
+        inside = {"abs", "sgn", "runden", "ganz", "abrunden", "aufrunden", "vereinfachen", "ausmult", "faktor"}
+        if name not in inside or not isinstance(x, Quantity) or any(isinstance(q, Quantity) for q in a[1:]):
+            raise CalcError("math", "{name} braucht eine reine Zahl ohne Einheit.", name=name)
+        if name == "sgn":
+            return self.apply(name, [x.value])
+        # Gerundet wird die Zahl, die man sieht: 5,37 km auf eine Stelle sind 5,4 km.
+        shown = choose(x)
+        return Quantity(self.si(self.apply(name, [self.number(x, shown), *a[1:]]), x, shown), x.dim, shown, x.temp)
+
+    def number(self, q, shown):
+        return q.value / size_of(shown) - (shown[0][0].zero if q.temp == "point" else 0)
+
+    def si(self, v, q, shown):
+        return (v + (shown[0][0].zero if q.temp == "point" else 0)) * size_of(shown)
+
+    def apply(self, name, values):
+        """Eine Funktion auf fertige reine Zahlen anwenden."""
+        ready = Builder(self.env, self.angle)
+        ready.all = lambda _items: values
+        return ready.on_fn({"n": name, "a": []})
+
+    def calculus(self, e):
+        if has_unit(e, self.env):
+            raise CalcError("math", "Integrale, Ableitungen, Summen und Grenzwerte rechnet Kalkül nur ohne Einheiten.")
+        return getattr(super(), "on_" + e["t"])(e)
+
+    on_diff = on_int = on_sum = on_prod = on_lim = calculus
+
+    def on_to(self, e):
+        q, to = self.build(e["x"]), self.build(e["u"])
+        if not isinstance(to, Quantity) or to.shown is None or to.temp == "point" or sp.simplify(to.value - size_of(to.shown)) != 0:
+            raise CalcError("math", "Nach dem Pfeil gehört nur eine Einheit, zum Beispiel km/h.")
+        if not isinstance(q, Quantity):
+            if to.dim != TURN:
+                raise CalcError("math", "Vor dem Pfeil fehlt eine Einheit.")
+            return Quantity(q * self.turn, TURN, to.shown, fixed=True)
+        if q.temp == "raw":
+            q = Quantity(q.value, q.dim, [(KELVIN, 1)])
+        if q.dim == to.dim:
+            if to.temp != "raw":
+                return Quantity(q.value, q.dim, to.shown, "diff" if q.temp == "diff" else None, True)
+            if q.temp == "diff":
+                raise CalcError("math", "Das ist ein Temperaturunterschied. Kalkül gibt ihn nur in K an.")
+            return self.warm(q.value, to.shown[0][0])
+        if q.dim == SPIN and to.dim == RATE:  # 3000 Umdrehungen pro Minute sind 50 Hz
+            return Quantity(q.value / (2 * sp.pi), RATE, to.shown, fixed=True)
+        if q.dim == RATE and to.dim == SPIN:
+            raise CalcError("math", "Ob in der Frequenz schon 2π steckt, ist nicht eindeutig. Schreibe U/s statt Hz.")
+        if abs(q.dim[0]) == 2 and not any(q.dim[1:]) and to.dim == tuple(-x for x in q.dim):  # Verbrauch: mpg und l/100km
+            if q.value.is_zero:
+                raise CalcError("math", "Durch 0 kann man nicht teilen.")
+            return Quantity(1 / q.value, to.dim, to.shown, fixed=True)
+        raise CalcError("math", "{a} lässt sich nicht in {b} umrechnen.", a=kind(q), b=unit_latex(to.shown, plain=True))
+
+
+def number_latex(v):
+    """Zahl vor einer Einheit: aufgehende Brüche als Dezimalzahl, Gerundetes immer mit 15 Ziffern."""
+    if v.has(sp.Float) or (v.is_number and len(latex(v)) > 90):
+        if not v.is_number or v.as_real_imag()[1] != 0:
+            return bracket(v)
+        return decimal_latex(f"{float(v):.14e}" if abs(v) < 1e300 else str(sp.N(v, 15)), 15)
+    if v.is_Rational:
+        d = v.q
+        for p in (2, 5):
+            while d % p == 0:
+                d //= p
+        if d == 1:
+            digits = len(str(v.q)) + 14
+            text = str(sp.N(v, max(20, digits + len(str(abs(v.p))))))
+            n = len(re.sub(r"e.*|[-.]", "", text).strip("0"))
+            if n <= 12 and (v.q > 1 or abs(v) >= 10**15):
+                return decimal_latex(text, n)
+    return bracket(v)
+
+
+def bracket(v):
+    return f"\\left({latex(v)}\\right)" if v.is_Add else latex(v)
+
+
+def decimal_latex(text, n):
+    """Aus 1.5e-7 wird 1{,}5·10⁻⁷; `n` geltende Ziffern bleiben stehen."""
+    sign, whole, rest, exp = re.match(r"(-?)(\d*)\.?(\d*)(?:e([+-]?\d+))?$", text).groups()
+    digits, at = (whole + rest).lstrip("0"), len(whole) + int(exp or 0)
+    at -= len(whole + rest) - len(digits)
+    digits = digits[:n].ljust(n, "0")
+    if not digits.strip("0"):
+        return "0"
+    if -4 <= at <= 15:
+        whole, rest = (digits[:at].ljust(at, "0"), digits[at:]) if at > 0 else ("0", "0" * -at + digits)
+        return sign + whole + ("{,}" + rest if rest else "")
+    return f"{sign}{digits[0]}{'{,}' + digits[1:] if n > 1 else ''}\\cdot10^{{{at - 1}}}"
+
+
+def quantity_answer(q, notes):
+    if q.temp == "raw":
+        q = Quantity(q.value, q.dim, [(KELVIN, 1)])
+    shown = q.shown if q.fixed or q.temp == "point" else choose(q)
+    v = tidy(q.value / size_of(shown) - (shown[0][0].zero if q.temp == "point" else 0))
+    out = answer(v, notes)
+    out["latex"] = f"{number_latex(v)}\\,{unit_latex(shown)}"
+    return out
+
+
 def calculate(req):
-    b = Builder(req["env"], req["angle"])
+    units = has_unit(req["expr"], req["env"])
+    b = (UnitBuilder if units else Builder)(req["env"], req["angle"])
     r = b.build(req["expr"])
+    if isinstance(r, Quantity):
+        return quantity_answer(r, b.notes)
     if "+C" in b.notes and not adds_constant(req["expr"]):
         b.notes = (b.notes - {"+C"}) | {"Integrationskonstante weggelassen"}
     keep = req["expr"]["t"] == "fn" and req["expr"]["n"] in ("ausmult", "faktor", "vereinfachen")
@@ -278,6 +701,17 @@ def short_answer(r):
     if out["approx"] and (r.has(sp.CRootOf) or len(out["latex"] or "") > 90):
         out["latex"] = None
     return out
+
+
+def holds(left, right, v, r):
+    """Probe: Beide Seiten sind an der Stelle reell und gleich groß, jeder Logarithmus hat ein positives Argument."""
+    if any(sp.re(a.args[0].subs(v, r).evalf(20)) <= 0 for side in (left, right) for a in side.atoms(sp.log)):
+        return False
+    a, b = (sp.N(side.subs(v, r), 20) for side in (left, right))
+    if not (a.is_number and b.is_number) or a.has(sp.nan, sp.zoo, sp.oo) or b.has(sp.nan, sp.zoo, sp.oo):
+        return False
+    size = 1 + abs(a) + abs(b)
+    return bool(abs(a - b) < size * sp.Float("1e-9") and abs(sp.im(a)) < size * sp.Float("1e-9"))
 
 
 def solve(req):
@@ -305,7 +739,10 @@ def solve(req):
     elif found is sp.S.EmptySet:
         out["text"] = "Keine reelle Lösung."
     elif isinstance(found, sp.FiniteSet):
-        out["solutions"] = [short_answer(sp.simplify(r)) for r in sorted(found, key=lambda r: float(sp.re(r.evalf())))]
+        good = [r for r in found if holds(left, right, v, r)]
+        out["solutions"] = [short_answer(sp.simplify(r)) for r in sorted(good, key=lambda r: float(sp.re(r.evalf())))]
+        if not good:
+            out["text"] = "Keine reelle Lösung."
     elif all(isinstance(p, sp.ImageSet) and p.base_set is sp.S.Integers for p in parts):
         k = sp.Symbol("k", integer=True)
         out["families"] = [latex(sp.expand(p.lamda(k))) for p in parts]
@@ -445,7 +882,9 @@ def python(req):
 def evaluate(request):
     req = json.loads(request)
     try:
-        r = {"calculate": calculate, "solve": solve, "matrix": matrix, "python": python}[req["kind"]](req)
+        own = {"calculate": calculate, "solve": solve, "matrix": matrix, "python": python}.get(req["kind"])
+        # Alles Weitere liegt in eigenen Modulen und kostet beim Start keine Zeit.
+        r = own(req) if own else importlib.import_module(req["kind"]).run(req)
     except CalcError as error:
         r = {"ok": False, "error": {"kind": error.kind, "message": str(error), "args": error.args_}}
     except KeyboardInterrupt:

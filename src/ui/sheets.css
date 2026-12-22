@@ -1,0 +1,8 @@
+.pane{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.find{margin:.6em .9em .3em;font-size:1.25em}
+.vars .value .tex{color:var(--ink)}
+.settings .head:first-child{margin-top:.2em}
+.danger{color:var(--warn)!important}.ask{padding-top:1em}.ask .big-value{font-size:1.4em;margin:0 0 1em;padding:0 .65em}
+.sheet dl{margin:0;padding:.4em .9em;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.5em 1em;align-items:baseline}.sheet dt{color:var(--mark);white-space:nowrap}.sheet dd{margin:0;color:var(--ink);line-height:1.35}
+.welcome h2{margin:.15em .36em 0;font-size:2.5em;font-weight:300}.welcome>p{margin:.2em .9em .8em;color:var(--soft)}
+.sheet .license{padding:.5em .9em;margin:0;font:11px/1.45 var(--mono);white-space:pre-wrap;user-select:text}

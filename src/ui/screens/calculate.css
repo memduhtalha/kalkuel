@@ -1,0 +1,24 @@
+.calc>.list{display:flex;flex-direction:column}
+/* Verlauf wie ein Messstreifen: Nummern am Rand, Rechnung links, Ergebnis rechts */
+.entry{position:relative;display:grid;grid-template-columns:2em minmax(0,1fr) minmax(0,auto);align-items:baseline;gap:.1em .6em;padding:.32em .9em .32em .4em;border-bottom:var(--px) solid var(--line);cursor:default}
+.entry:first-child{margin-top:auto}.entry:hover{background:var(--raise)}
+.entry>i{font-style:normal;font-size:.78em;color:var(--soft);text-align:right;opacity:.75}
+.entry .q,.entry .r{overflow-x:auto;scrollbar-width:none;padding:.1em 0;white-space:nowrap}.entry .q{color:var(--soft)}
+.entry .r{display:flex;justify-content:safe flex-end;align-items:baseline;gap:.8em;margin-left:auto;max-width:100%}
+.entry .side{color:var(--soft);font-size:.84em}.entry .r .main{color:var(--ink)}
+.entry small{grid-column:2/4;text-align:right;color:var(--soft);font-size:.84em}
+.entry.last .main{font-size:1.4em}.entry.last .main .tex{color:var(--mark)}
+.entry[aria-selected=true]{background:var(--tint)}.entry[aria-selected=true] .q{color:var(--ink)}
+.entry[aria-selected=true]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:max(var(--px)*2,.16em);background:var(--hot)}
+.live{position:relative;flex:none;padding:0 0 .3em;background:var(--raise)}
+.ruler{display:block;width:100%;height:1.95em;font-size:1em;font-family:var(--label);background:var(--paper);border-bottom:var(--px) solid var(--line)}
+.live .math-input{border:0;box-shadow:none;margin:0 .5em}.live math-field{font-size:1.5em;min-height:1.6em}
+.live .hint{font-size:1.15em}
+.live .a{display:flex;justify-content:safe flex-end;align-items:center;gap:.8em;min-height:1.9em;padding:0 .9em;overflow-x:auto;scrollbar-width:none}
+.live .a.error{justify-content:flex-start}.live .side{color:var(--soft);font-size:.86em;white-space:nowrap}.live .main{white-space:nowrap;font-size:1.1em;color:var(--mark)}
+.browsing .live{opacity:.55}
+.letters{display:flex;flex-wrap:wrap;gap:.2em .3em;align-items:center;padding:.2em .9em;color:var(--soft)}.letters button{min-width:1.7em;height:1.7em;color:var(--ink);border-bottom:var(--px) solid var(--soft)}.letters button:hover,.letters button:focus{background:var(--tint);border-color:var(--hot)}
+/* Drehen */
+.dialing .math-input{position:absolute;opacity:0;pointer-events:none}
+.dial-view{padding:.35em .9em .1em;font-size:1.5em;min-height:1.6em;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.dialed{color:var(--ink);border-bottom:max(var(--px)*2,.05em) solid var(--hot)}.dial{color:var(--hot);font-weight:700}

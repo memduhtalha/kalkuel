@@ -1,25 +1,46 @@
-/** Bildausschnitt des Graphen: Mitte und Einheiten je Pixel. */
-export interface Camera { x: number; y: number; scale: number }
+import type { Window } from '../core/analysis';
+
+/** Bildausschnitt des Graphen: Mitte und Einheiten je Pixel, für jede Achse eigene. */
+export interface Camera { x: number; y: number; sx: number; sy: number }
 export interface Size { w: number; h: number }
+export type Axis = 'both' | 'x' | 'y';
 export const HOME = { x: 0, y: 0, width: 12 };
 
+export const home = (s: Size): Camera => ({ x: HOME.x, y: HOME.y, sx: HOME.width / s.w, sy: HOME.width / s.w });
+export const framed = (w: Window, s: Size): Camera => ({ x: (w.x0 + w.x1) / 2, y: (w.y0 + w.y1) / 2, sx: (w.x1 - w.x0) / s.w, sy: (w.y1 - w.y0) / s.h });
 export const toWorld = (c: Camera, s: Size, px: number, py: number) => ({
-  x: c.x + (px - s.w / 2) * c.scale,
-  y: c.y - (py - s.h / 2) * c.scale,
+  x: c.x + (px - s.w / 2) * c.sx,
+  y: c.y - (py - s.h / 2) * c.sy,
 });
 export const toPixel = (c: Camera, s: Size, x: number, y: number) => ({
-  px: s.w / 2 + (x - c.x) / c.scale,
-  py: s.h / 2 - (y - c.y) / c.scale,
+  px: s.w / 2 + (x - c.x) / c.sx,
+  py: s.h / 2 - (y - c.y) / c.sy,
 });
-export const pan = (c: Camera, dx: number, dy: number): Camera => ({ ...c, x: c.x - dx * c.scale, y: c.y + dy * c.scale });
+export const pan = (c: Camera, dx: number, dy: number): Camera => ({ ...c, x: c.x - dx * c.sx, y: c.y + dy * c.sy });
 
+const limit = (v: number) => Math.min(1e6, Math.max(1e-8, v));
 /** Zoomt so, dass die Stelle unter dem Zeiger stehen bleibt. factor < 1 vergrößert. */
-export function zoomAt(c: Camera, s: Size, px: number, py: number, factor: number): Camera {
-  const scale = Math.min(1e6, Math.max(1e-8, c.scale * factor));
+export function zoomAt(c: Camera, s: Size, px: number, py: number, factor: number, axis: Axis = 'both'): Camera {
+  const next = { ...c, sx: axis === 'y' ? c.sx : limit(c.sx * factor), sy: axis === 'x' ? c.sy : limit(c.sy * factor) };
   const before = toWorld(c, s, px, py);
-  const after = toWorld({ ...c, scale }, s, px, py);
-  return { x: c.x + before.x - after.x, y: c.y + before.y - after.y, scale };
+  const after = toWorld(next, s, px, py);
+  return { ...next, x: c.x + before.x - after.x, y: c.y + before.y - after.y };
 }
+
+/** Ein Stück k (0 bis 1) auf dem Weg zum Ziel. Die Mitte folgt dem Maßstab, so bleibt der Punkt unter dem Zeiger auch unterwegs stehen. */
+export function glide(c: Camera, goal: Camera, k: number): Camera {
+  const axis = (at: number, to: number, s: number, end: number): [number, number] => {
+    const next = Math.abs(s / end - 1) < 1e-9 ? end : s * (end / s) ** k;
+    const left = next === end || s === end ? 1 - k : (next - end) / (s - end);
+    return [to + (at - to) * left, next];
+  };
+  const [x, sx] = axis(c.x, goal.x, c.sx, goal.sx);
+  const [y, sy] = axis(c.y, goal.y, c.sy, goal.sy);
+  return { x, y, sx, sy };
+}
+/** So nah am Ziel, dass kein Pixel mehr anders wäre. */
+export const settledAt = (c: Camera, goal: Camera, s: Size): boolean =>
+  Math.abs(c.x - goal.x) < goal.sx * 0.05 && Math.abs(c.y - goal.y) < goal.sy * 0.05 && Math.abs(c.sx / goal.sx - 1) * s.w < 0.1 && Math.abs(c.sy / goal.sy - 1) * s.h < 0.1;
 
 export type WheelMove = { kind: 'zoom'; factor: number } | { kind: 'pan'; dx: number; dy: number };
 export interface WheelLike { deltaX: number; deltaY: number; deltaMode: number; ctrlKey: boolean; shiftKey: boolean; wheelDeltaY?: number }
@@ -42,6 +63,9 @@ export function gridStep(scale: number, minPx: number): number {
   const p = 10 ** Math.floor(Math.log10(raw));
   return ([1, 2, 5].find((k) => k * p >= raw) ?? 10) * p;
 }
+
+/** In wie viele Teile kleine Teilstriche einen Gitterabstand teilen: 1 in Zehntel, 2 in Viertel, 5 in Fünftel. */
+export const minorSteps = (step: number): number => ({ 1: 10, 2: 4, 5: 5 })[Math.round(step / 10 ** Math.floor(Math.log10(step) + 1e-9))] ?? 10;
 
 /** Hängen zwei Stellen zusammen? Schrumpft der Abstand beim Halbieren nicht, liegt dazwischen ein Sprung oder Pol. */
 function connected(f: (x: number) => number, a: number, ya: number, b: number, yb: number): boolean {
@@ -93,53 +117,5 @@ export function curve(f: (x: number) => number, x0: number, x1: number, steps: n
     [lx, ly] = [x, y];
   }
   if (part.length) out.push(part);
-  return out;
-}
-
-export interface Point { x: number; y: number; kind: 'zero' | 'extremum' | 'cross' }
-
-function bisect(f: (x: number) => number, a: number, b: number): number | null {
-  let fa = f(a);
-  for (let i = 0; i < 60; i++) {
-    const m = (a + b) / 2;
-    const fm = f(m);
-    if (!Number.isFinite(fm)) return null;
-    if (fm === 0) return m;
-    if (Math.sign(fm) === Math.sign(fa)) [a, fa] = [m, fm];
-    else b = m;
-  }
-  return (a + b) / 2;
-}
-
-/** Nullstellen, Hoch- und Tiefpunkte und Schnittpunkte im sichtbaren Bereich. */
-export function specialPoints(fs: ((x: number) => number)[], x0: number, x1: number, steps = 400): Point[] {
-  const out: Point[] = [];
-  const dx = (x1 - x0) / steps;
-  const tidy = (v: number) => (Math.abs(v) < dx * 1e-6 ? 0 : v);
-  const scan = (g: (x: number) => number, height: (x: number) => number, kind: Point['kind']) => {
-    // Leicht versetzt abtasten, damit Nullstellen bei glatten Zahlen zwischen zwei Stellen liegen.
-    let x = x0 + dx * 0.3819;
-    let a = g(x);
-    let size = Math.abs(a);
-    const found: Point[] = [];
-    for (let i = 1; i < steps; i++, x += dx) {
-      const b = g(x + dx);
-      size = Math.max(Math.abs(a), Math.abs(b));
-      if (a * b < 0) {
-        const r = bisect(g, x, x + dx);
-        // An Polstellen wechselt das Vorzeichen auch, der Wert wird dort aber nicht klein.
-        if (r !== null && Math.abs(g(r)) <= size * 1e-3 && Number.isFinite(height(r))) found.push({ x: tidy(r), y: tidy(height(r)), kind });
-      }
-      a = b;
-    }
-    // Zu dicht gedrängte Punkte helfen niemandem; die der anderen Kurven bleiben.
-    if (found.length <= 24) out.push(...found);
-  };
-  const h = dx * 0.01;
-  fs.forEach((f, i) => {
-    scan(f, () => 0, 'zero');
-    scan((x) => (f(x + h) - f(x - h)) / (2 * h), f, 'extremum');
-    fs.slice(i + 1).forEach((g) => scan((x) => f(x) - g(x), f, 'cross'));
-  });
   return out;
 }

@@ -8,7 +8,7 @@ export interface MatrixFacts { ok: true; det: string | null; inverse: string[][]
 export interface Output { ok: true; output: string; error: { line: number | null; text: string } | null }
 export type Failed = { ok: false; error: CalcError };
 
-interface Job { id: number; request: string; limit: number; done: (r: unknown) => void; started: boolean; timer?: number; kind: string; onText?: (text: string) => void }
+interface Job { id: number; request: string; limit: number; done: (r: unknown) => void; started: boolean; stopped?: boolean; timer?: number; kind: string; onText?: (text: string) => void }
 
 const fail = (kind: CalcError['kind'], message: string): Failed => ({ ok: false, error: { kind, message } });
 
@@ -30,8 +30,9 @@ export class Engine {
   run<T>(request: object, limit: number, kind = 'main', onText?: (text: string) => void): Promise<T | Failed> {
     if (this.broken) return Promise.resolve(fail('engine', 'Der exakte Rechenkern ist nicht geladen. Starte Kalkül neu.'));
     if (kind !== 'main') this.cancel(kind);
-    // Eine echte Rechnung wartet nicht auf eine Vorschau.
-    else if (this.active && this.active.kind !== 'main') this.cancel(this.active.kind);
+    // Eine echte Rechnung wartet nicht. Eine Vorschau ist dann überholt, Weg und Einblick kommen danach noch einmal dran.
+    else if (this.active?.kind === 'preview') this.cancel('preview');
+    else if (this.active && this.active.kind !== 'main') this.postpone(this.active);
     return new Promise((resolve) => {
       this.queue.push({ id: this.nextId++, request: JSON.stringify(request), limit, kind, onText, started: false, done: resolve as (r: unknown) => void });
       this.next();
@@ -44,9 +45,18 @@ export class Engine {
     if (this.active?.kind === kind) this.interrupt(this.active, 'aborted');
   }
 
+  private postpone(job: Job): void {
+    if (job.stopped) return;
+    this.queue.push({ ...job, id: this.nextId++, started: false, timer: undefined });
+    job.done = () => {};
+    this.interrupt(job, 'aborted');
+  }
+
   private interrupt(job: Job, why: 'aborted' | 'timeout'): void {
     job.done(why === 'aborted' ? fail('aborted', 'Abgebrochen.') : fail('timeout', 'Das dauert zu lange. Kalkül hat die Rechnung gestoppt.'));
     job.done = () => {};
+    job.onText = undefined;
+    job.stopped = true;
     if (job.started) this.flag[0] = 2;
     clearTimeout(job.timer);
     // Hört der Kern nicht auf das Zeichen, wird er ersetzt.

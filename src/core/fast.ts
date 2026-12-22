@@ -94,6 +94,7 @@ export function evalFast(e: Expr, env: Env, angle: Angle, free: Record<string, n
       }
     }
     case 'store': return go(e.x);
+    // Einheiten rechnet nur der exakte Kern: unit und to ergeben NaN.
     default: return NaN;
   }
 }

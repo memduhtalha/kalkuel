@@ -1,0 +1,46 @@
+/* Zeichenfläche bis zum Rand, darunter die Ablesung wie an einem Messgerät */
+.graph .plane{flex:1;min-height:0;position:relative}
+.graph canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none;outline:none;font-family:var(--label);font-size:1em}
+.graph canvas.drag{cursor:grabbing}
+.graph .reading,.graph .measure{flex:none;border-top:var(--px) solid var(--line);background:var(--raise)}
+.graph .reading{display:grid;grid-template-columns:2fr 3fr;padding:.28em 0 .22em}
+.graph .reading>div{min-width:0;padding:0 .9em}.graph .reading>div+div{border-left:var(--px) solid var(--line)}
+.graph .reading small{display:flex;gap:.8em;font-size:max(.8em,10.5px);line-height:1.2;color:var(--soft);white-space:nowrap}
+.graph .reading i,.graph .reading em,.graph .measure i,.graph .measure em{font-style:normal}.graph .reading i{color:var(--plot)}.graph .reading em{color:var(--hot);overflow:hidden;text-overflow:ellipsis}
+.graph .reading>div>b{display:block;font-size:1.5em;font-weight:400;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.graph .none{font-size:.7em;color:var(--soft)}
+.graph .reading p{grid-column:1/3;margin:.2em 0 0;padding:.2em .9em 0;border-top:var(--px) solid var(--line);color:var(--soft);display:flex;flex-wrap:wrap;gap:0 .5em;overflow-x:auto;scrollbar-width:none}
+.graph .reading p b{font-weight:400;color:var(--ink)}.graph .reading p>span:not(.tex){margin-left:auto;color:var(--ink)}.graph .reading p .tex{margin:0;font-size:1.1em;color:var(--plot)}
+.graph .reading .note{border:0;margin:0}
+
+.graph .terms{flex:none;max-height:45%;overflow:auto;scrollbar-width:thin;border-top:var(--px) solid var(--line)}
+.graph .term{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 .4em;padding:0 .9em;min-height:2em}
+.graph .term>b{color:var(--plot);font-weight:400;white-space:nowrap}
+.graph .term .math-input{overflow:hidden;border-color:transparent}.graph .term .math-input:focus-within{border-color:var(--hot)}.graph .term math-field{font-size:1.15em;min-height:1.6em}
+.graph .term p{grid-column:1/3;margin:0;padding-bottom:.25em;color:var(--warn);font-size:max(.84em,10.5px);line-height:1.25}
+/* Quer passen vier Funktionen in zwei Spalten, die Kurve behält ihren Platz. */
+.device.wide .graph .terms:has(.term:nth-child(3)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Hochkant ist wenig Platz: Nur beim Eingeben stehen alle Funktionen da, sonst die gewählte. */
+.device:not(.wide) .graph:not([data-view=input]) .term:not(.now){display:none}
+.device:not(.wide) .graph:is([data-view=points],[data-view=area],[data-view=sliders]) .terms{display:none}
+.device:not(.wide) .graph[data-view=input] .reading{display:none}
+/* Bei einer Ableitungskurve steht ihre Formel schon in der Ablesung. */
+.device:not(.wide) .graph[data-derived]:not([data-view=input]) .terms{display:none}
+
+.graph .spots,.graph .knobs{flex:none;height:46%;border-top:var(--px) solid var(--line)}.device.wide .graph .spots,.device.wide .graph .knobs{height:34%}
+.graph .spots .line b{font-weight:400;min-width:2.6em}.graph .spot{color:var(--ink);display:inline-flex;align-items:baseline;gap:.5em}.graph .spot i{font-style:normal;color:var(--line)}
+.graph .measure{padding:.35em .9em .45em}
+.graph .ends{display:flex;gap:1.4em;color:var(--soft)}.graph .ends span{padding-bottom:.1em;border-bottom:max(var(--px)*2,.12em) solid transparent;cursor:default}.graph .ends i{margin-right:.45em}
+.graph .ends .hand{color:var(--ink);border-color:var(--hot)}.graph .ends em{margin-left:auto}
+.graph .total{display:flex;align-items:baseline;gap:.7em;overflow-x:auto;scrollbar-width:none;white-space:nowrap}.graph .total b{font-size:2em;font-weight:400;line-height:1.2;font-variant-numeric:tabular-nums}.graph .total .tex{color:var(--mark)}
+.graph .measure p{margin:0;color:var(--soft);line-height:1.3}
+
+.graph .knob{position:relative;display:grid;grid-template-columns:1.2em 4.6em minmax(0,1fr);align-items:center;gap:0 .6em;padding:.5em .9em .3em;border-bottom:var(--px) solid var(--line)}
+.graph .knob:focus,.graph .knob:focus-within{background:var(--tint)}.graph .knob:focus::before,.graph .knob:focus-within::before{content:"";position:absolute;left:0;top:0;bottom:0;width:max(var(--px)*2,.16em);background:var(--hot)}
+.graph .knob b{font-weight:400;font-size:1.2em}.graph .amount{font-size:1.2em;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.graph .amount input{width:100%;padding:0 .2em;text-align:right}
+.graph .track{position:relative;height:1.7em;margin:0 .6em;cursor:ew-resize;touch-action:none;
+  background:linear-gradient(var(--soft),var(--soft)) bottom/100% var(--px) no-repeat,
+    linear-gradient(90deg,var(--soft) var(--px),transparent 0) bottom left/calc((100% - var(--px))/4) 62% repeat-x,
+    linear-gradient(90deg,var(--soft) var(--px),transparent 0) bottom left/calc((100% - var(--px))/20) 34% repeat-x}
+.graph .track i{position:absolute;top:0;bottom:-.25em;width:max(var(--px)*2,.13em);margin-left:calc(max(var(--px)*2,.13em)/-2);background:var(--hot)}
+.graph .knob small{grid-column:3;display:flex;justify-content:space-between;margin:.15em 0 0;font-size:max(.76em,10px);color:var(--soft)}.graph .knob small span{min-width:1.6em;text-align:center}

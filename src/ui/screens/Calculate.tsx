@@ -1,28 +1,36 @@
 import { effect, signal } from '@preact/signals';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import type { CalcError, Expr } from '../../core/ast';
 import { type Angle, type Env, evalFast } from '../../core/fast';
 import { approxLatex, type Approx, localLatex, NORMAL } from '../../core/format';
-import { canonical, parse } from '../../core/parse';
+import { canonical, parse, isEquation, parseEquation } from '../../core/parse';
 import type { Answer } from '../../engine/client';
 import { message, t } from '../../i18n';
-import { ICON } from '../keys';
+import { type Dial, otherNumber, shiftPlace, shown, startDial, turn } from '../dial';
 import { resetTyping } from '../field';
 import { MathInput, readLatex } from '../MathInput';
-import { angle, ans, busy, engine, engineState, entries, env, say, vars, type Entry } from '../state';
-import { getField, onCommand, settled } from '../target';
+import { Ruler } from '../Ruler';
+import { useSoft } from '../soft';
+import { angle, ans, busy, engine, engineState, entries, env, functions, mode, say, sheet, vars, type Entry } from '../state';
+import { type Subject, subject } from '../subject';
+import { getField, handler, onCommand, settled } from '../target';
 import { plainText, Result, Tex } from '../Tex';
+import './calculate.css';
 
 const draft = signal('');
 const preview = signal<Answer | null>(null);
 const error = signal<CalcError | null>(null);
-/** Beim Zurückblättern mit ↑: Index in der Verlaufsliste. */
-let recall = -1;
+/** Mit ↑ ausgewählte Rechnung im Verlauf. */
+const picked = signal<number | null>(null);
+/** Drehmodus: eine Zahl der Rechnung wird mit ↑ und ↓ verstellt. `from` ist die Rechnung davor. */
+const dial = signal<(Dial & { from: string }) | null>(null);
 
 export function setDraft(latex: string): void {
   draft.value = latex;
   resetTyping();
   error.value = null;
+  picked.value = null;
+  dial.value = null;
   const f = getField();
   if (f) {
     f.setValue(localLatex(latex), { silenceNotifications: true });
@@ -70,6 +78,11 @@ export async function calculate(decimal = false): Promise<void> {
   // MathLive verarbeitet Tastendrücke leicht verzögert; ein sofort folgendes Enter muss das letzte Zeichen noch sehen.
   await settled();
   const input = canonical(getField()?.value ?? draft.value);
+  // Eine Gleichung hat kein Ergebnis, aber eine Antwort: Stimmt sie, immer, nie oder nur für bestimmte Werte?
+  if (isEquation(input)) {
+    const s = toSubject(input);
+    if (s) { subject.value = s; sheet.value = 'insight'; return; }
+  }
   const r = parse(readLatex(input));
   if (!r.ok) {
     if (r.error.kind !== 'empty') error.value = r.error;
@@ -102,9 +115,8 @@ export async function calculate(decimal = false): Promise<void> {
   ans.value = value;
   const id = Date.now();
   if (early) rough.push({ id, expr: inner, env: before, angle: mode });
-  const entry: Entry = { id, input, angle: mode, latex: a.latex, approx: a.approx, plusC: a.plusC, notes: a.notes, decimal };
+  const entry: Entry = { id, input, angle: mode, latex: a.latex, approx: a.approx, plusC: a.plusC, notes: a.notes, decimal, before: before.ans };
   entries.value = [...entries.value, entry];
-  recall = -1;
   preview.value = null;
   if (draft.value === input) setDraft('');
 }
@@ -139,17 +151,62 @@ function insertLatex(latex: string): void {
   f.insert(wrap ? `\\left(${shown}\\right)` : shown, { format: 'latex', selectionMode: 'after' });
 }
 
-/** ↑ holt nur dann eine alte Rechnung, wenn nichts Neues im Feld steht. */
-async function backUp(): Promise<void> {
-  await settled();
-  if (draft.value === '' || recall >= 0) back(-1);
+const pickedEntry = () => entries.value.find((e) => e.id === picked.value);
+/** ↑ und ↓ im Verlauf. Unter der letzten Rechnung geht es zurück ins Eingabefeld. */
+function browse(step: 1 | -1): void | false {
+  const list = entries.value;
+  const at = list.findIndex((e) => e.id === picked.value);
+  if (at < 0 && step > 0) return false;
+  const next = at < 0 ? list.length - 1 : Math.max(0, at + step);
+  picked.value = list[next]?.id ?? null;
 }
 
-function back(step: number): void {
-  const list = entries.value;
-  if (!list.length) return;
-  recall = recall < 0 ? list.length - 1 : Math.max(0, Math.min(list.length, recall + step));
-  setDraft(list[recall]?.input ?? '');
+/** Worum es im Lösungsweg und im Einblick geht: gewählte Rechnung, sonst die Eingabe, sonst die letzte Rechnung. */
+export function toSubject(latex: string, before = ans.value): Subject | null {
+  const base = { latex, env: { ...env.value, ans: before }, angle: angle.value };
+  if (isEquation(latex)) {
+    const r = parseEquation(readLatex(latex));
+    return r.ok ? { ...base, sides: r.value, expr: { t: 'add', a: [r.value[0], { t: 'neg', x: r.value[1] }] } } : null;
+  }
+  const r = parse(readLatex(latex));
+  return r.ok ? { ...base, expr: r.value.t === 'store' ? r.value.x : r.value } : null;
+}
+function explain(view: 'steps' | 'insight'): void {
+  const e = pickedEntry() ?? (draft.value ? undefined : entries.value.at(-1));
+  const s = e ? toSubject(e.input, e.before ?? ans.value) : toSubject(draft.value);
+  if (!s) return say(draft.value ? t('Die Rechnung ist noch nicht vollständig') : t('Es gibt noch kein Ergebnis'));
+  subject.value = e ? { ...s, angle: e.angle } : s;
+  sheet.value = view;
+}
+
+function openDial(): void {
+  if (dial.value) return closeDial(true);
+  const from = (pickedEntry() ?? (draft.value ? undefined : entries.value.at(-1)))?.input ?? draft.value;
+  const d = startDial(from);
+  if (!d) return say(t('Hier gibt es keine Zahl zum Drehen'));
+  if (draft.value !== from) setDraft(from);
+  picked.value = null;
+  dial.value = { ...d, from: draft.value };
+}
+function closeDial(keep: boolean): void {
+  const d = dial.value;
+  setDraft(keep || !d ? draft.value : d.from);
+}
+function spin(by: number): void {
+  const d = dial.value;
+  if (d) draft.value = turn(draft.value, d, by);
+}
+const move = (d: Dial) => { dial.value = { ...dial.value!, ...d }; };
+
+/** Term mit x in den Graph legen: auf den ersten freien Platz, sonst auf den letzten. */
+export function draw(latex: string): void {
+  const all = [...functions.value];
+  const free = all.findIndex((f) => !f.trim());
+  if (all.includes(latex)) { /* steht schon dort */ } else if (free >= 0) all[free] = latex;
+  else if (all.length < 4) all.push(latex);
+  else all[3] = latex;
+  functions.value = all;
+  mode.value = 'graph';
 }
 
 /** Buchstaben, die es auf dem Gehäuse nicht gibt, erscheinen dann, wenn man sie braucht. */
@@ -167,17 +224,27 @@ function Letters({ input }: { input: string }) {
 export function Calculate() {
   const list = useRef<HTMLDivElement>(null);
   const count = entries.value.length;
+  const chosen = pickedEntry();
+  const d = dial.value;
   useEffect(() => {
-    list.current!.scrollTop = list.current!.scrollHeight;
-  }, [count, error.value]);
+    const el = list.current!;
+    const at = el.querySelector<HTMLElement>('[aria-selected=true]');
+    if (at) at.scrollIntoView({ block: 'nearest' });
+    else el.scrollTop = el.scrollHeight;
+  }, [count, error.value, picked.value]);
   // Wächst das Eingabefeld, bleibt das letzte Ergebnis trotzdem zu sehen.
   useEffect(() => {
     const el = list.current!;
-    const o = new ResizeObserver(() => (el.scrollTop = el.scrollHeight));
+    const o = new ResizeObserver(() => { if (picked.value === null) el.scrollTop = el.scrollHeight; });
     o.observe(el);
     return () => o.disconnect();
   }, []);
 
+  const last = (): Entry | undefined => pickedEntry() ?? entries.value.at(-1);
+  const swap = () => {
+    const e = last();
+    if (e) entries.value = entries.value.map((x) => (x === e ? { ...x, decimal: !x.decimal } : x));
+  };
   useEffect(
     () =>
       onCommand({
@@ -185,38 +252,35 @@ export function Calculate() {
         decimalEquals: () => void calculate(true),
         clear: () => {
           if (busy.value) return engine.cancel();
-          recall = -1;
           setDraft('');
         },
-        decimal: () => {
-          const last = entries.value.at(-1);
-          if (last) entries.value = [...entries.value.slice(0, -1), { ...last, decimal: !last.decimal }];
-        },
-        up: () => {
-          const f = getField();
-          if (!f) return;
-          const before = f.position;
-          f.focus();
-          f.executeCommand('moveUp');
-          if (f.position === before) void backUp();
-        },
-        down: () => {
-          const f = getField();
-          if (!f) return;
-          const before = f.position;
-          f.executeCommand('moveDown');
-          if (f.position === before && recall >= 0) back(1);
-        },
-        copy: () => copy(entries.value.at(-1)),
+        decimal: swap,
+        up: () => browse(-1),
+        copy: () => copy(last()),
       }),
     [],
   );
+  // Im Verlauf und beim Drehen gehören Steuerkreuz und OK nicht mehr dem Eingabefeld.
+  useLayoutEffect(() => {
+    if (!chosen) return;
+    const edit = () => setDraft(chosen.input);
+    const back = () => { picked.value = null; };
+    return onCommand({ up: () => browse(-1), down: () => { if (entries.value.at(-1) === pickedEntry()) back(); else browse(1); }, left: back, right: () => explain('insight'), ok: edit, equals: edit, clear: back,
+      back: () => { const rest = entries.value.filter((e) => e !== chosen); browse(-1); if (rest[0] && picked.value === chosen.id) picked.value = rest[0].id; entries.value = rest; } }, 1);
+  }, [chosen]);
+  useLayoutEffect(() => {
+    if (!d) return;
+    return onCommand({
+      up: () => spin(1), down: () => spin(-1), left: () => move(shiftPlace(draft.value, dial.value!, 1)), right: () => move(shiftPlace(draft.value, dial.value!, -1)),
+      ok: () => closeDial(true), clear: () => closeDial(false), back: () => closeDial(false), equals: () => { closeDial(true); void calculate(); },
+    }, 1);
+  }, [!d]);
 
   // Vorschau: erst der schnelle Näherungswert, dann das exakte Ergebnis.
   const input = draft.value;
   const ready = engineState.value;
   const environment = env.value;
-  const turn = angle.value;
+  const turned = angle.value;
   useEffect(() => {
     const r = parse(readLatex(input));
     if (!r.ok) {
@@ -228,33 +292,57 @@ export function Calculate() {
     preview.value = quick ? { ok: true, latex: null, approx: quick, plusC: false, notes: [] } : null;
     if (ready !== 'ready') return;
     const timer = setTimeout(async () => {
-      const a = await engine.run<Answer>({ kind: 'calculate', expr: inner, env: environment, angle: turn }, 1500, 'preview');
+      const a = await engine.run<Answer>({ kind: 'calculate', expr: inner, env: environment, angle: turned }, 1500, 'preview');
       if (a.ok && draft.value === input) preview.value = a;
     }, 140);
     return () => clearTimeout(timer);
-  }, [input, ready, environment, turn]);
+  }, [input, ready, environment, turned]);
 
+  const graphable = /(^|[^\\a-zA-Z])x/.test((chosen?.input ?? draft.value) || (entries.value.at(-1)?.input ?? ''));
+  useSoft(d ? [
+    { label: t('Fertig'), act: () => closeDial(true), on: true },
+    { label: t('◂ Zahl'), act: () => move(otherNumber(draft.value, dial.value!, -1)) },
+    { label: t('Zahl ▸'), act: () => move(otherNumber(draft.value, dial.value!, 1)) },
+    { label: '−10', act: () => spin(-10) },
+    { label: '+10', act: () => spin(10) },
+    { label: t('Zurück'), act: () => closeDial(false) },
+  ] : chosen ? [
+    { label: t('Einsetzen'), act: () => { picked.value = null; useResult(chosen); } },
+    { label: t('Weg'), act: () => explain('steps') },
+    { label: t('Einblick'), act: () => explain('insight') },
+    { label: t('Drehen'), act: openDial },
+    { label: t('Kopieren'), act: () => copy(chosen) },
+    { label: t('Entfernen'), act: () => handler('back', 1)?.() },
+  ] : [
+    { label: t('Weg'), act: () => explain('steps'), off: !draft.value && !count },
+    { label: t('Einblick'), act: () => explain('insight'), off: !draft.value && !count },
+    { label: t('Drehen'), act: openDial, off: !draft.value && !count },
+    { label: t('Zeichnen'), act: () => draw(draft.value || entries.value.at(-1)!.input), off: !graphable },
+    { label: t('Einheit'), act: () => { sheet.value = 'unitpicker'; } },
+    { label: t('Kopieren'), act: () => copy(last()), off: !count },
+  ], d ? 1 : 0);
+
+  const near = chosen ? chosen.approx : draft.value ? preview.value?.approx : entries.value.at(-1)?.approx;
+  const point = near && Number(near[1]) === 0 ? Number(near[0]) : null;
+  const first = Math.max(0, count - 60);
   return (
-    <div class="view calc">
+    <div class={`view calc${chosen ? ' browsing' : ''}`}>
       <div class="list" ref={list}>
         {count === 0 && <p class="empty">{t('Tippe eine Rechnung, zum Beispiel 3/8 + 5/12.')}<br />{t('Das Ergebnis siehst du schon beim Tippen.')}</p>}
-        {entries.value.slice(-60).map((e) => (
-          <div class="entry" key={e.id}>
-            <button class="q" title={t('Rechnung übernehmen')} onClick={() => setDraft(e.input)}><Tex>{e.input}</Tex></button>
-            <div class="a">
-              <span class="tools">
-                <button title={t('LaTeX kopieren')} aria-label={t('LaTeX kopieren')} onClick={() => copy(e)} dangerouslySetInnerHTML={{ __html: ICON.copy }} />
-                <button title={t('Als Zahl kopieren')} onClick={() => copy(e, 'text')}>123</button>
-              </span>
-              <button class="r" title={t('Ergebnis einsetzen')} onClick={() => useResult(e)}><Result value={e} decimal={e.decimal} /></button>
-            </div>
+        {entries.value.slice(first).map((e, i) => (
+          <div class={`entry${i + first === count - 1 ? ' last' : ''}`} key={e.id} aria-selected={e === chosen} onClick={() => { picked.value = e === chosen ? null : e.id; }}>
+            <i>{first + i + 1}</i>
+            <span class="q"><Tex>{e.input}</Tex></span>
+            <span class="r"><Result value={e} decimal={e.decimal} /></span>
             {e.notes.length > 0 && <small>{e.notes.map((n) => t(n)).join(' · ')}</small>}
           </div>
         ))}
       </div>
-      <div class="live">
-        <MathInput value={draft.value} label={t('Rechnung')} hint={t('Rechnung eingeben')} focus onUp={() => void backUp()}
-          onInput={(v) => { draft.value = v; error.value = null; recall = -1; }} />
+      <div class={`live${d ? ' dialing' : ''}`} onWheel={(e) => { if (dial.value) spin(e.deltaY < 0 ? 1 : -1); }}>
+        <Ruler value={point} />
+        {d && <div class="dial-view"><Tex>{shown(draft.value, d)}</Tex></div>}
+        <MathInput value={draft.value} label={t('Rechnung')} hint={t('Rechnung eingeben')} focus
+          onInput={(v) => { draft.value = v; error.value = null; picked.value = null; dial.value = null; }} />
         <Letters input={draft.value} />
         <div class={error.value ? 'a error' : 'a'} role="status">
           {error.value ? message(error.value) : busy.value ? <><i class="spin" />{t('Kalkül rechnet, AC bricht ab')}</> : preview.value && <Result value={preview.value} decimal={false} />}

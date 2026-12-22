@@ -1,9 +1,10 @@
 import { t } from '../i18n';
 import { numberFormat } from './format';
+import { DEGREE, findUnit, unitName } from './quantity';
 import { ARITY, type CalcError, type ErrorKind, type Expr, type FnName, type Result } from './ast';
 
 /** Ein Zeichen, ein Befehl (mit \) oder ein ausgeschriebener Name aus \operatorname, \mathrm, \text. */
-interface Token { v: string; at: number; name?: boolean }
+interface Token { v: string; at: number; name?: boolean; unit?: boolean }
 
 class ParseError extends Error {
   readonly info: CalcError;
@@ -18,7 +19,7 @@ const SPACES = new Set(['\\,', '\\;', '\\:', '\\ ', '\\quad', '\\qquad', '\\disp
 const SIZERS = new Set(['\\left', '\\right', '\\mleft', '\\mright']);
 const NAMED = new Set(['\\operatorname', '\\mathrm', '\\text', '\\mathop']);
 const ALIAS: Record<string, string> = {
-  '−': '-', '·': '\\cdot', '×': '\\times', '÷': '\\div', '*': '\\cdot', '\\ast': '\\cdot', '/': '\\div', ':': '\\div',
+  '−': '-', '·': '\\cdot', '×': '\\times', '÷': '\\div', '*': '\\cdot', '\\ast': '\\cdot', ':': '\\div',
   '%': '\\%', '°': '\\degree', 'π': '\\pi', '∞': '\\infty', '\\rightarrow': '\\to', '→': '\\to', '\\lparen': '(', '\\rparen': ')',
   '\\dfrac': '\\frac', '\\tfrac': '\\frac', '\\mid': '|', '\\vert': '|', '\\lvert': '\\lbar', '\\rvert': '\\rbar',
 };
@@ -39,7 +40,7 @@ const PRIMARY = new Set([
   '\\imaginaryI', '\\exponentialE', '\\pi', '\\infty', '\\exp', '\\frac', '\\sqrt', '\\int', '\\sum', '\\prod', '\\lim', '\\placeholder',
 ]);
 const INEQUALITY = new Set(['<', '>', '\\lt', '\\gt', '\\le', '\\ge', '\\leq', '\\geq', '\\ne', '\\neq']);
-const OPERATORS = new Set(['\\cdot', '\\times', '\\div', '+', '!', '\\%', '^']);
+const OPERATORS = new Set(['\\cdot', '\\times', '\\div', '/', '+', '!', '\\%', '^']);
 const NO_DX = 'Am Ende des Integrals fehlt die Variable, zum Beispiel dx.';
 
 const isDigit = (v: string) => /^[0-9]$/.test(v);
@@ -72,10 +73,12 @@ function tokenize(src: string): Token[] {
       const group = /^\s*\{\\(?:mathrm|text)\{([^{}]*)\}\}/.exec(rest) ?? /^\s*\{([^{}]*)\}/.exec(rest);
       if (group) {
         pattern.lastIndex += group[0].length;
-        const name = group[1]!.trim();
+        const name = unitName(group[1]!);
         if (name === 'd') out.push({ v: D, at });
         else if (name === 'e') out.push({ v: '\\exponentialE', at });
         else if (name === 'i') out.push({ v: '\\imaginaryI', at });
+        // min ist beides: \operatorname{min} und min( sind die Funktion, sonst ist es die Minute.
+        else if (findUnit(name) && !(name === 'min' && (raw === '\\operatorname' || /^\s*(\\m?left\s*)?\(/.test(src.slice(pattern.lastIndex))))) out.push({ v: name, at, name: true, unit: true });
         else out.push({ v: name, at, name: true });
         continue;
       }
@@ -91,17 +94,24 @@ class Parser {
   private bound: string[] = [];
   private bars = 0;
   private openIntegrals = 0;
+  /** Stelle direkt hinter der zuletzt gelesenen Einheit. */
+  private unitEnd = -1;
 
   constructor(private readonly toks: Token[], private readonly end: number) {}
 
   formula(): Expr {
     if (this.toks.length === 0) throw new ParseError(t('Gib zuerst eine Rechnung ein.'), 0, 'empty');
     let e = this.sum();
-    if (this.eat('\\to')) {
+    while (this.eat('\\to')) {
       const target = this.toks[this.p];
+      if (target && (this.unitAt(this.p) || ['\\degree', '\\frac', '('].includes(target.v))) {
+        e = { t: 'to', x: e, u: this.target() };
+        continue;
+      }
       if (!target || !/^[A-Z]$/.test(target.v)) throw new ParseError(t('Speichern geht nur in die Variablen A bis Z.'), this.offset());
       this.p++;
       e = { t: 'store', x: e, to: target.v };
+      break;
     }
     const rest = this.peek();
     if (rest === undefined) return e;
@@ -122,6 +132,44 @@ class Parser {
   private missing(): ParseError { return new ParseError(t('Hier fehlt noch etwas.'), this.offset()); }
   private separatorError(): ParseError {
     return new ParseError(t('Trenne mehrere Werte mit ; statt mit einem Komma.'), this.offset(), 'args');
+  }
+
+  /** \mathrm{d} ist außerhalb von Integral und Ableitung der Tag. */
+  private unitAt(i: number): boolean {
+    const tok = this.toks[i];
+    const next = this.toks[i + 1];
+    return !!tok?.unit || (tok?.v === D && this.openIntegrals === 0 && !(next && !next.name && isLetter(next.v)));
+  }
+
+  private target(): Expr {
+    if (this.eat('\\degree')) return DEGREE();
+    return this.unitAt(this.p) ? this.units() : this.product();
+  }
+
+  private unitPower(): Expr {
+    const tok = this.toks[this.p++]!;
+    let e: Expr = { ...findUnit(tok.v === D ? 'd' : tok.v)! };
+    while (this.eat('^')) e = { t: 'pow', b: e, e: this.arg() };
+    return e;
+  }
+
+  /** Einheiten mit · und / dazwischen gehören fest zusammen: 1 GB/50 Mbit/s teilt durch 50 Mbit/s. */
+  private units(): Expr {
+    let e = this.unitPower();
+    for (;;) {
+      if (this.peek() === '\\cdot' && this.unitAt(this.p + 1)) {
+        this.p++;
+        e = times(e, this.unitPower());
+      } else if (this.peek() === '/' && this.unitAt(this.p + 1)) {
+        this.p++;
+        e = { t: 'div', n: e, d: this.unitPower() };
+      } else if (this.peek() === '/' && this.peek(1) === '(' && this.unitAt(this.p + 2)) {
+        this.p++;
+        e = { t: 'div', n: e, d: this.parenthesis() };
+      } else break;
+    }
+    this.unitEnd = this.p;
+    return e;
   }
 
   /** Schließende Klammern darf man am Ende der Formel oder eines Kästchens weglassen. */
@@ -196,7 +244,7 @@ class Parser {
     let left = this.juxtaposed(() => true);
     for (;;) {
       if (this.eat('\\cdot') || this.eat('\\times')) left = times(left, this.signed());
-      else if (this.eat('\\div')) left = { t: 'div', n: left, d: this.signed() };
+      else if (this.eat('\\div') || this.eat('/')) left = { t: 'div', n: left, d: this.signed() };
       else return left;
     }
   }
@@ -209,15 +257,24 @@ class Parser {
 
   private juxtaposed(allow: () => boolean): Expr {
     let e = this.postfix();
-    while (this.startsFactor() && allow()) e = times(e, this.postfix());
-    return e;
+    const parts: Expr[] = [];
+    while (this.startsFactor() && allow()) {
+      if (this.unitEnd === this.p && (isDigit(this.peek()!) || isSeparator(this.peek()!))) {
+        // 1 h 30 min und 5 ft 11 in sind Summen.
+        parts.push(e);
+        e = this.numberOrMixed();
+        if (!this.unitAt(this.p)) throw new ParseError(t('Zwischen Einheit und Zahl fehlt ein Rechenzeichen.'), this.offset());
+      }
+      e = times(e, this.postfix());
+    }
+    return parts.length ? { t: 'add', a: [...parts, e] } : e;
   }
 
   private startsFactor(): boolean {
     const tok = this.toks[this.p];
     if (!tok) return false;
     const { v } = tok;
-    if (tok.name) return true;
+    if (tok.name || this.unitAt(this.p)) return true;
     if (this.differentialAt(this.p)) return false;
     if (isDigit(v) || isLetter(v) || v === '(' || v === '{' || v === '\\lbar') return true;
     if (isSeparator(v)) return isDigit(this.peek(1) ?? '');
@@ -249,6 +306,7 @@ class Parser {
     const tok = this.toks[this.p];
     if (!tok || tok.v === '}' || tok.v === ')' || tok.v === '\\to') throw this.missing();
     const { v } = tok;
+    if (this.unitAt(this.p)) return this.units();
     if (tok.name) return this.named(v);
     if (isDigit(v) || isSeparator(v)) return this.numberOrMixed();
     if (isLetter(v)) {
@@ -561,6 +619,9 @@ export function parse(latex: string): Result<Expr> {
     throw error;
   }
 }
+
+/** Steht ein Gleichheitszeichen da, das nicht nur zur unteren Grenze einer Summe gehört? */
+export const isEquation = (latex: string): boolean => latex.replace(/_\{\w=/g, '').includes('=');
 
 /** Zerlegt eine Gleichung in linke und rechte Seite; ohne = ist die rechte Seite 0. */
 export function parseEquation(latex: string): Result<[Expr, Expr]> {

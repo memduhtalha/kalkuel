@@ -1,13 +1,10 @@
-.constants{padding:.35em .5em 0;gap:.35em}
-.constants .bar input{flex:1}
-.constants .rows{border-top:var(--px) solid var(--line);margin:0 -.5em;padding:0 .5em;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,18em),1fr));column-gap:1em;align-content:start}
-.constants .groups,.constants h3,.constants .empty{grid-column:1/-1}
-.groups{display:flex;flex-wrap:wrap;gap:.3em;padding:.4em .1em}.groups .chip{padding:.25em .6em}.groups .chip:hover:not([aria-pressed=true]){background:var(--tint)}
-.constants h3{margin:.5em .4em .1em;font-size:.88em;font-weight:600;color:var(--soft)}
-.constants .hist>button:first-child{align-items:baseline;text-align:left}
-.constants .hist>button:first-child:focus{background:var(--tint)}.constants .hist>button:focus-visible{outline-offset:-2px}
-.constants .sym{flex:none;min-width:2.4em;color:var(--mark)}
-.constants .what{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:.05em .8em;align-items:baseline}
-.constants .name{flex:0 0 100%}
-.constants .num{color:var(--soft)}.constants .num>span{white-space:nowrap}.constants .num .tex{font-size:1.05em;color:var(--ink)}
-.constants small{color:var(--soft);white-space:nowrap}.constants small .tex{font-size:1em}
+.constants .ask-line{flex:none;display:flex;align-items:center;gap:1em;padding:.15em .9em;color:var(--soft);font-size:max(.86em,11px);white-space:nowrap}
+.constants .ask-line input{flex:1;border:0;padding:.25em 0;background:none;box-shadow:none;font-size:1.1em}
+/* Die gewählte Konstante groß, wie eine Ablesung */
+.constants .chosen{flex:none;padding:.35em .9em .5em;background:var(--raise);border:solid var(--line);border-width:var(--px) 0}
+.constants .value{display:flex;align-items:baseline;gap:.5em;white-space:nowrap}.constants .value .tex{font-size:1.5em;color:var(--mark)}.constants .value>span:last-child{font-size:1.15em}
+.constants .about{display:flex;justify-content:space-between;align-items:baseline;gap:1em;margin-top:.15em;color:var(--soft)}.constants .about .tex{font-size:1.05em}.constants .about span:last-child{white-space:nowrap}.constants .exact{color:var(--mark)}
+.constants .line{min-height:2.05em;padding-block:.15em;cursor:pointer}.constants .line b{min-width:3.4em;font-weight:400}.constants .line .tex{font-size:1.1em}
+.constants .line .end{display:none}.wide .constants .line .end{display:inline}
+.constants .head:first-child{margin-top:.3em}
+.wide .constants .value .tex{font-size:2.3em}.wide .constants .value>span:last-child{font-size:1.6em}.wide .constants .chosen{padding-block:.8em 1em}

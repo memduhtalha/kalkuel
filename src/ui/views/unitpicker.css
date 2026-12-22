@@ -1,0 +1,10 @@
+.unitpicker{flex:1;min-height:0;display:flex;flex-direction:column}
+.unitpicker .kinds{position:relative;border-bottom:var(--px) solid var(--line)}
+.unitpicker .kinds::after{content:"";position:absolute;left:50%;bottom:0;height:.75em;width:max(var(--px)*2,.12em);margin-left:calc(var(--px)*-1);background:var(--hot);pointer-events:none}
+.unitpicker .strip{display:flex;overflow-x:auto;scrollbar-width:none;padding:0 50%;
+  background:repeating-linear-gradient(90deg,var(--line) 0 var(--px),transparent var(--px) .6em) 0 100%/100% .42em no-repeat local}
+.unitpicker .strip button{flex:none;padding:.55em .8em .95em;color:var(--soft);white-space:nowrap}
+.unitpicker .strip button[aria-selected=true]{color:var(--ink);font-size:1.15em;padding-top:.4em}
+.unitpicker .made{margin:0;padding:.45em .9em;display:flex;align-items:baseline;gap:1em;font-size:1.3em;color:var(--ink);border-bottom:var(--px) solid var(--line)}
+.unitpicker .made>span:last-child{font-size:.7em;color:var(--soft)}
+.unitpicker .line b{min-width:5.2em}

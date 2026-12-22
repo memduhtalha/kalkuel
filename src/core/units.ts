@@ -115,6 +115,17 @@ export const GROUPS: Group[] = [
   ]),
 ];
 
+/** Größen, die nur beim Rechnen mit Einheiten vorkommen. */
+export const MORE_GROUPS: Group[] = [
+  group('current', 'Stromstärke', ['A', 'mA'], [['A', 'A', 'Ampere', '1'], ['mA', 'mA', 'Milliampere', '0.001'], ['uA', 'µA', 'Mikroampere', '0.000001'], ['kA', 'kA', 'Kiloampere', '1000']]),
+  group('voltage', 'Spannung', ['V', 'mV'], [['V', 'V', 'Volt', '1'], ['mV', 'mV', 'Millivolt', '0.001'], ['uV', 'µV', 'Mikrovolt', '0.000001'], ['kV', 'kV', 'Kilovolt', '1000']]),
+  group('resistance', 'Widerstand', ['ohm', 'kohm'], [['ohm', 'Ω', 'Ohm', '1'], ['mohm', 'mΩ', 'Milliohm', '0.001'], ['kohm', 'kΩ', 'Kiloohm', '1000'], ['Mohm', 'MΩ', 'Megaohm', '1000000']]),
+  group('capacitance', 'Kapazität', ['uF', 'nF'], [['F', 'F', 'Farad', '1'], ['mF', 'mF', 'Millifarad', '0.001'], ['uF', 'µF', 'Mikrofarad', '0.000001'], ['nF', 'nF', 'Nanofarad', '0.000000001'], ['pF', 'pF', 'Pikofarad', '0.000000000001']]),
+  group('inductance', 'Induktivität', ['H', 'mH'], [['H', 'H', 'Henry', '1'], ['mH', 'mH', 'Millihenry', '0.001'], ['uH', 'µH', 'Mikrohenry', '0.000001']]),
+  group('flux', 'Magnetische Flussdichte', ['T', 'mT'], [['T', 'T', 'Tesla', '1'], ['mT', 'mT', 'Millitesla', '0.001'], ['uT', 'µT', 'Mikrotesla', '0.000001']]),
+  group('amount', 'Stoffmenge', ['mol', 'mmol'], [['mol', 'mol', 'Mol', '1'], ['mmol', 'mmol', 'Millimol', '0.001'], ['umol', 'µmol', 'Mikromol', '0.000001'], ['kmol', 'kmol', 'Kilomol', '1000']]),
+];
+
 const UNITS = new Map(GROUPS.flatMap((g) => g.units.map((u) => [u.id, { unit: u, group: g }] as const)));
 export const unit = (id: string): Unit | undefined => UNITS.get(id)?.unit;
 export const groupOf = (id: string): Group | undefined => UNITS.get(id)?.group;

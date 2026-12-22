@@ -13,7 +13,7 @@ export async function open({ width = 480, height = 900, scale = 1, url = 'http:/
   await page.goto(url);
   await page.waitForSelector('math-field').catch((e) => { throw new Error(`Oberfläche fehlt: ${errors.join(' | ') || e.message}`); });
   if (engine) await page.waitForFunction(() => { const s = document.querySelector('.state'); return s?.dataset.engine ? s.dataset.engine !== 'loading' : !s?.textContent.includes('lädt'); }, null, { timeout: 30000 });
-  /** Klickt Tasten des Rechners nach ihrer Kennung aus src/ui/keys.ts, zum Beispiel 'sin', '7', 'equals', 'mode:Graph'. */
+  /** Klickt Tasten des Rechners nach ihrer Kennung aus src/ui/keys.ts, zum Beispiel 'sin', '7', 'equals', 'soft:0' für F1. */
   const press = async (...ids) => {
     for (const id of ids) {
       const key = page.locator(`.k[data-key="${id}"], .mode[data-key="${id}"], .pad [data-key="${id}"]`).first();
@@ -26,8 +26,8 @@ export async function open({ width = 480, height = 900, scale = 1, url = 'http:/
   const screen = () => page.locator('.screen').innerText();
   /** Öffnet einen Bereich, zum Beispiel 'stats'. Kennungen stehen in src/ui/areas.ts. */
   const area = async (id) => {
-    const order = ['calc', 'graph', 'solve', 'table', 'stats', 'units', 'constants', 'matrix', 'base', 'python'];
-    await page.keyboard.press(`Control+${(order.indexOf(id) + 1) % 10}`);
+    const order = ['calc', 'graph', 'solve', 'table', 'stats', 'units', 'constants', 'formulas', 'matrix', 'base', 'python'];
+    if (id === 'python') { await press('menu'); await page.keyboard.press(','); } else await page.keyboard.press(`Control+${(order.indexOf(id) + 1) % 10}`);
     await page.waitForTimeout(80);
   };
   return { browser, page, press, area, screen, errors };

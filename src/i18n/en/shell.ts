@@ -1,4 +1,5 @@
 export default {
+  'Formeln': 'Formulas', 'Formelsammlung, die mitrechnet': 'Formulas that calculate for you', 'Lösungsweg': 'Steps', 'Einblick': 'Insight',
   'Alle Bereiche': 'All areas', 'Strg': 'Ctrl', 'Menü': 'Menu',
   'Rechnen': 'Calculate', 'Graph': 'Graph', 'Lösen': 'Solve', 'Tabelle': 'Table', 'Statistik': 'Statistics', 'Einheiten': 'Units',
   'Konstanten': 'Constants', 'Matrix': 'Matrix', 'Zahlensysteme': 'Number bases', 'Python': 'Python',

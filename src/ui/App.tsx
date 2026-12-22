@@ -4,24 +4,28 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { JSX } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { t } from '../i18n';
-import { area, AREAS, FAVORITES, type Mode } from './areas';
-import { type Action, ICON, type Key, keyForPc, KEYS, MATH, NAV, PAD, PADS, soundKind } from './keys';
-import { Calculate, copy } from './screens/Calculate';
+import { numberFormat } from '../core/format';
+import { letterOn, openMode, perform, press, pressSoft, toggleBig } from './act';
+import { area, AREAS, type Mode } from './areas';
+import { focusNow, nextPlaceholder, relayKey, typedPower, typeKey } from './field';
+import { ICON, type Key, keyForPc, KEYS, MATH, NAV, PAD, PADS, soundKind } from './keys';
+import { active, type Dir, focusStop, stops } from './nav';
+import { Calculate } from './screens/Calculate';
+import { Constants } from './screens/Constants';
+import { Formulas } from './screens/Formulas';
 import { Graph } from './screens/Graph';
 import { Hex } from './screens/Hex';
 import { Matrix } from './screens/Matrix';
-import { Constants } from './screens/Constants';
 import { Python } from './screens/Python';
+import { insertEquals, Solve } from './screens/Solve';
 import { Statistics } from './screens/Statistics';
 import { Table } from './screens/Table';
 import { Units } from './screens/Units';
-import { insertEquals, Solve } from './screens/Solve';
-import { Sheets } from './Sheets';
+import { Sheets, sheetTitle } from './Sheets';
+import { softKeys } from './soft';
 import { KeySound } from './sound';
-import { numberFormat } from '../core/format';
-import { angle, big, busy, engine, engineState, entries, mode, onTop, say, second, sheet, soundStyle, theme, tilt, toast, volume } from './state';
-import { focusNow, nextPlaceholder, relayKey, typedPower, typeKey } from './field';
-import { continues, editCommand, getField, handler, insert, textField } from './target';
+import { abc, angle, big, busy, engine, engineState, mode, onTop, screenTheme, second, sheet, shift, soundStyle, theme, tilt, toast, volume } from './state';
+import { continues, getField, handler, insert, textField } from './target';
 
 const sound = new KeySound();
 sound.prepare();
@@ -29,44 +33,8 @@ const wide = signal(false);
 const down = signal<ReadonlySet<string>>(new Set());
 
 const SCREENS: Record<Mode, () => JSX.Element> = {
-  calc: Calculate, graph: Graph, solve: Solve, table: Table, stats: Statistics, units: Units, constants: Constants, matrix: Matrix, base: Hex, python: Python,
+  calc: Calculate, graph: Graph, solve: Solve, table: Table, stats: Statistics, units: Units, constants: Constants, formulas: Formulas, matrix: Matrix, base: Hex, python: Python,
 };
-
-function perform(a: Action): void {
-  if (!('cmd' in a)) {
-    sheet.value = null;
-    insert(a);
-    return;
-  }
-  const c = a.cmd;
-  switch (c) {
-    case 'second': return;
-    case 'history': case 'vars': case 'search': case 'help': sheet.value = sheet.value === c ? null : c; return;
-    case 'angle': angle.value = angle.value === 'rad' ? 'deg' : 'rad'; return;
-    case 'copy': return (handler('copy') ?? (() => copy(entries.value.at(-1))))();
-    case 'store': {
-      sheet.value = null;
-      const f = getField();
-      if (f && continues(f.value)) insert({ tex: '\\mathrm{Ans}', text: '' });
-      insert({ tex: '\\to ', text: '' });
-      return;
-    }
-  }
-  if (c === 'clear' && sheet.value) { sheet.value = null; return; }
-  sheet.value = null;
-  if (c === 'clear' && busy.value) return engine.cancel();
-  const special = handler(c);
-  if (c === 'ok' && !special) {
-    // Zum nächsten leeren Feld; gibt es keins, wird ausgerechnet.
-    const f = getField();
-    if (!f || !nextPlaceholder(f)) handler('equals')?.();
-    return;
-  }
-  // Im Programmtext und in Zahlenfeldern gehen Bearbeitungstasten zuerst an das Feld.
-  if (special && !(textField() && (c === 'back' || c === 'left' || c === 'right'))) return special();
-  if (!editCommand(c)) { if (c !== 'up' && c !== 'down') say(t('Diese Taste geht hier nicht')); return; }
-  if (c === 'clear' && textField() instanceof HTMLTextAreaElement) say(t('Gelöscht, ↶ holt es zurück'));
-}
 
 /** Taste sichtbar und hörbar drücken. Gibt die Funktion zum Loslassen zurück. */
 function hold(id: string, el: Element | null): () => void {
@@ -86,13 +54,6 @@ function hold(id: string, el: Element | null): () => void {
       sound.play(kind, 'up', side);
     }, Math.max(0, 85 - (performance.now() - at)));
   };
-}
-
-function press(k: Key, alt: boolean): void {
-  if (k.id === 'second') { second.value = !second.value; return; }
-  const action = alt && k.second ? k.second.act : k.act;
-  second.value = false;
-  perform(action);
 }
 
 const releases = new Map<number | string, () => void>();
@@ -123,10 +84,9 @@ function pointerDown(e: PointerEvent): void {
   const cap = el.closest('.kw')?.querySelector('.k') ?? el;
   release(e.pointerId);
   const letGo = hold(id, cap);
-  if (id.startsWith('mode:')) {
+  if (id.startsWith('soft:')) {
     releases.set(e.pointerId, letGo);
-    if (id === 'mode:menu') sheet.value = sheet.value === 'menu' ? null : 'menu';
-    else openMode(id.slice(5) as Mode);
+    pressSoft(Number(id.slice(5)));
     return;
   }
   const k = KEYS.get(id)!;
@@ -146,26 +106,22 @@ function pointerDown(e: PointerEvent): void {
   releases.set(e.pointerId, letGo);
 }
 
-export function openMode(m: Mode): void {
-  sheet.value = null;
-  second.value = false;
-  mode.value = m;
-}
-
 function keyDown(e: KeyboardEvent): void {
   if (e.ctrlKey && !e.altKey) {
     const n = e.key === '0' ? 10 : Number(e.key);
     if (n >= 1 && n <= AREAS.length) { e.preventDefault(); openMode(AREAS[n - 1]!.id); }
-    if (e.key === 'm') { e.preventDefault(); sheet.value = sheet.value === 'menu' ? null : 'menu'; }
-    if (e.key === ',') { e.preventDefault(); sheet.value = sheet.value === 'settings' ? null : 'settings'; }
+    if (e.key === 'm') { e.preventDefault(); perform({ cmd: 'menu' }); }
+    if (e.key === ',') { e.preventDefault(); perform({ cmd: 'settings' }); }
     if (e.key === 'k') { e.preventDefault(); perform({ cmd: 'search' }); }
-    if (e.key === 'Enter') { e.preventDefault(); handler('equals')?.(); }
+    if (e.key === 'Enter') { e.preventDefault(); perform({ cmd: 'equals' }); }
     return;
   }
   if (e.metaKey) return;
-  if (e.key === 'F1') { e.preventDefault(); perform({ cmd: 'help' }); return; }
-  if (sheet.value) {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); sheet.value = null; getField()?.focus(); }
+  if (/^F[1-6]$/.test(e.key)) {
+    e.preventDefault();
+    const i = Number(e.key[1]) - 1;
+    if (!e.repeat) { release(e.code); releases.set(e.code, hold(`soft:${i}`, document.querySelector(`[data-key="soft:${i}"]`))); }
+    pressSoft(i);
     return;
   }
   const id = keyForPc(e.key);
@@ -177,19 +133,24 @@ function keyDown(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     e.preventDefault();
     e.stopPropagation();
+    if (sheet.value) return perform({ cmd: 'clear' });
     // Esc löscht kein Programm: es stoppt den Lauf oder verlässt den Editor.
     if (text instanceof HTMLTextAreaElement) { if (busy.value) engine.cancel(); else document.querySelector<HTMLElement>('.run')?.focus(); }
     else perform({ cmd: 'clear' });
     return;
   }
   if (text instanceof HTMLTextAreaElement) return;
+  // Im Menü führt die Ziffer direkt in den Bereich.
+  if (sheet.value === 'menu' && /^[0-9,.]$/.test(e.key)) { e.preventDefault(); perform({ tex: e.key.replace('.', ','), text: '' }); return; }
   // Eine mit Tab erreichte Schaltfläche löst Enter selbst aus.
   if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) return;
-  if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); handler('equals')?.(); return; }
-  if (text) {
-    if (mode.value === 'matrix' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); handler(e.key === 'ArrowUp' ? 'up' : 'down')?.(); }
-    return;
+  if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); perform({ cmd: mode.value === 'solve' && !sheet.value ? 'ok' : 'equals' }); return; }
+  if (e.key.startsWith('Arrow') && !e.shiftKey && !e.altKey) {
+    const dir = e.key.slice(5).toLowerCase() as Dir;
+    // Links und rechts bewegt MathLive den Cursor selbst, außer eine Ansicht wie das Drehen will die Richtung haben.
+    if (!inField || dir === 'up' || dir === 'down' || handler(dir, 1)) { e.preventDefault(); e.stopPropagation(); perform({ cmd: dir }); return; }
   }
+  if (text || sheet.value) return;
   const f = getField();
   if (!f) return;
   // Die deutsche ^-Taste ist eine Tottaste; ohne Eingriff käme erst mit dem nächsten Zeichen etwas an.
@@ -240,25 +201,47 @@ function fit(device: HTMLElement): void {
 const Html = ({ html, ...rest }: { html: string; class?: string }) => <span {...rest} dangerouslySetInnerHTML={{ __html: html }} />;
 
 function Cap({ k, bare = false }: { k: Key; bare?: boolean }) {
+  const letter = letterOn(k.id);
   const alt = second.value && !!k.second;
   const pressed = down.value.has(k.id);
   // Komma und Semikolon tauschen bei Dezimalpunkt ihre Rolle.
   const point = numberFormat.value.decimal === '.' && k.id === ',';
   const cap = (html: string) => (point ? (html === ',' ? '.' : ',') : t(html));
   const name = (s: string) => t(point ? (s === 'Komma' ? 'Punkt' : 'Komma') : s);
-  const label = name(alt ? k.second!.name : k.name);
+  const label = letter ?? name(alt ? k.second!.name : k.name);
+  const small = shift.value && letter?.length === 1 ? letter.toLowerCase() : letter;
   return (
     <div class={`kw${bare ? ' bare' : ''}`} data-key={k.id}>
-      {k.second && <button type="button" class="alt" data-key={k.id} data-second="" tabIndex={-1} aria-label={name(k.second.name)} title={name(k.second.name)}><Html html={cap(k.second.label)} /></button>}
-      <button type="button" class={`k ${k.look ?? ''}${pressed ? ' down' : ''}${alt ? ' as-alt' : ''}`} data-key={k.id} tabIndex={-1} aria-label={label}
-        title={label === k.label ? undefined : label} aria-pressed={k.id === 'second' ? second.value : undefined}
+      {k.second && !abc.value && <button type="button" class="alt" data-key={k.id} data-second="" tabIndex={-1} aria-label={name(k.second.name)} title={name(k.second.name)}><Html html={cap(k.second.label)} /></button>}
+      <button type="button" class={`k ${k.look ?? ''}${pressed ? ' down' : ''}${letter ? ' abc' : alt ? ' as-alt' : ''}`} data-key={k.id} tabIndex={-1} aria-label={label}
+        title={label === k.label ? undefined : label} aria-pressed={k.id === 'second' ? second.value || abc.value : undefined}
         onClick={(e) => { if (e.detail === 0) press(k, second.value); }}>
-        <Html class="cap" html={cap(alt ? k.second!.label : k.label)} />
+        <Html class="cap" html={k.id === 'second' && abc.value ? 'abc' : small ?? cap(alt ? k.second!.label : k.label)} />
         {k.look === 'two' && <i class="led" />}
       </button>
     </div>
   );
 }
+
+/** Beschriftung der sechs Tasten direkt darunter; anklicken geht auch. */
+const SoftBar = () => (
+  <div class="softbar">
+    {Array.from({ length: 6 }, (_, i) => {
+      const s = softKeys.value[i];
+      return <button type="button" key={i} data-skip tabIndex={-1} disabled={!s || s.off} class={s?.on ? 'on' : ''} onPointerDown={(e) => e.preventDefault()} onClick={() => pressSoft(i)}>{s?.label}</button>;
+    })}
+  </div>
+);
+
+/** Eigene Komponente: Läse der Rahmen die Belegung, zeichnete er sich mit jedem Bild endlos neu. */
+const SoftRow = () => (
+            <div class="softrow">
+              {Array.from({ length: 6 }, (_, i) => (
+                <button type="button" key={i} class={`mode${down.value.has(`soft:${i}`) ? ' down' : ''}${softKeys.value[i]?.on ? ' on' : ''}`} data-key={`soft:${i}`} tabIndex={-1}
+                  aria-label={softKeys.value[i]?.label ?? `F${i + 1}`} title={`F${i + 1}`} onClick={(e) => { if (e.detail === 0) pressSoft(i); }}><span class="cap" /></button>
+              ))}
+            </div>
+);
 
 function Pad() {
   return (
@@ -270,6 +253,8 @@ function Pad() {
     </div>
   );
 }
+
+const testSound = () => { sound.volume = volume.value; sound.style = soundStyle.value; sound.play('number', 'down'); setTimeout(() => sound.play('number', 'up'), 110); };
 
 export function App() {
   const device = useRef<HTMLDivElement>(null);
@@ -297,6 +282,7 @@ export function App() {
     addEventListener('keydown', keyDown, true);
     addEventListener('keyup', keyUp, true);
     addEventListener('blur', blur);
+    addEventListener('focusin', () => { if (!sheet.value) lastStop.current = active() ?? lastStop.current; });
     // Wandert das Fenster auf einen Monitor mit anderer Skalierung, neu einpassen.
     let query: MediaQueryList;
     const watch = () => {
@@ -307,12 +293,23 @@ export function App() {
   }, []);
 
   const Screen = SCREENS[mode.value];
+  // Schließt ein Blatt, steht der Cursor wieder dort, wo er im Bereich zuletzt war.
+  const lastStop = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (sheet.value) return;
+    const id = requestAnimationFrame(() => {
+      if (sheet.value || active()) return;
+      const to = lastStop.current?.isConnected ? lastStop.current : getField() ?? stops()[0];
+      if (to) focusStop(to);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [sheet.value]);
   const win = isTauri() ? getCurrentWindow() : null;
   useEffect(() => { void win?.setAlwaysOnTop(onTop.value); }, [onTop.value]);
   const state = engineState.value;
   return (
-    <div class={`stage ${theme.value}${tilt.value ? ' tilt' : ''}`}>
-      <div class={`device${big.value ? ' big' : ''}${second.value ? ' second' : ''}${wide.value ? ' wide' : ''}`} ref={device}>
+    <div class={`stage ${theme.value} ${screenTheme.value}${tilt.value ? ' tilt' : ''}`}>
+      <div class={`device${big.value ? ' big' : ''}${second.value ? ' second' : ''}${abc.value ? ' letters-on' : ''}${wide.value ? ' wide' : ''}`} ref={device}>
         {tilt.value && Array.from({ length: 12 }, (_, i) => <div class="layer" key={i} style={{ '--i': 12 - i }} />)}
         <div class="shell" data-tauri-drag-region>
           <div class="face" onPointerDown={pointerDown} onContextMenu={(e) => e.preventDefault()}>
@@ -322,7 +319,8 @@ export function App() {
                 <b>Kalkül</b>
               </div>
               <div class="win">
-                <button aria-label={t('Einstellungen')} title={`${t('Einstellungen')} (${t('Strg')} + ,)`} onClick={() => (sheet.value = sheet.value === 'settings' ? null : 'settings')} dangerouslySetInnerHTML={{ __html: ICON.gear }} />
+                <button aria-label={big.value ? t('Tasten zeigen') : t('Nur Bildschirm')} title={big.value ? t('Tasten zeigen') : t('Nur Bildschirm')} aria-pressed={big.value} onClick={toggleBig} dangerouslySetInnerHTML={{ __html: ICON.full }} />
+                <button aria-label={t('Einstellungen')} title={`${t('Einstellungen')} (${t('Strg')} + ,)`} onClick={() => perform({ cmd: 'settings' })} dangerouslySetInnerHTML={{ __html: ICON.gear }} />
                 {win && <button aria-label={t('Fenster verkleinern')} title={t('Fenster verkleinern')} onClick={() => void win.minimize()} dangerouslySetInnerHTML={{ __html: ICON.min }} />}
                 {win && <button aria-label={t('Schließen')} title={t('Schließen')} onClick={() => void win.close()} dangerouslySetInnerHTML={{ __html: ICON.close }} />}
               </div>
@@ -330,23 +328,20 @@ export function App() {
             <div class="glass">
               <div class="screen">
                 <div class="state" data-engine={state}>
-                  <b>{t(area(mode.value).name)}</b>
+                  {(second.value || abc.value) && <span class="layer-mark">{abc.value ? (shift.value ? '⇧' : 'abc') : '2nd'}</span>}
+                  <b>{sheet.value && sheet.value !== 'welcome' ? sheetTitle(sheet.value) : t(area(mode.value).name)}</b>
                   <span class="mid" role="status">{toast.value || (state === 'loading' ? t('Exakter Kern lädt …') : state === 'failed' ? t('Exakter Kern fehlt') : '')}</span>
-                  <button title={t('Winkel umschalten')} onClick={() => perform({ cmd: 'angle' })}>{t({ rad: 'Rad', deg: 'Grad', gon: 'Gon' }[angle.value])}</button>
-                  <button title={big.value ? t('Tasten zeigen') : t('Tasten ausblenden, Bildschirm groß')} aria-pressed={big.value} onClick={() => (big.value = !big.value)}>{big.value ? t('Tasten') : t('Groß')}</button>
+                  <button data-skip tabIndex={-1} title={t('Winkel umschalten')} onClick={() => perform({ cmd: 'angle' })}>{t({ rad: 'Rad', deg: 'Grad', gon: 'Gon' }[angle.value])}</button>
                 </div>
+                <div class="pane">
                 <Screen />
-                <Sheets onTest={() => { sound.volume = volume.value; sound.style = soundStyle.value; sound.play('number', 'down'); setTimeout(() => sound.play('number', 'up'), 110); }} />
+                <Sheets onTest={testSound} />
+                </div>
+                <SoftBar />
               </div>
             </div>
+            <SoftRow />
             <div class="keys">
-              <div class="r6 modes">
-                {(['menu', ...FAVORITES] as const).map((m) => (
-                  <button type="button" key={m} class={`mode${down.value.has(`mode:${m}`) ? ' down' : ''}`} data-key={`mode:${m}`}
-                    aria-pressed={m === 'menu' ? sheet.value === 'menu' : mode.value === m} title={m === 'menu' ? `${t('Alle Bereiche')} (${t('Strg')} + M)` : `${t('Strg')} + ${AREAS.findIndex((a) => a.id === m) + 1}`}
-                    onClick={(e) => { if (e.detail === 0) { if (m === 'menu') sheet.value = 'menu'; else openMode(m); } }}><span class="cap">{t(m === 'menu' ? 'Menü' : area(m).name)}</span></button>
-                ))}
-              </div>
               <div class="nav">{NAV.slice(0, 4).map((k) => <Cap k={k} key={k.id} />)}<Pad />{NAV.slice(4).map((k) => <Cap k={k} key={k.id} />)}</div>
               <div class="r6">{MATH.slice(0, 6).map((k) => <Cap k={k} key={k.id} />)}</div>
               <div class="r6">{MATH.slice(6).map((k) => <Cap k={k} key={k.id} />)}</div>

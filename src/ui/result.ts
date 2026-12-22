@@ -1,5 +1,6 @@
 import type { Answer } from '../engine/client';
 import { type Approx, approxLatex, approxText, numberFormat } from '../core/format';
+import { splitUnit } from '../core/quantity';
 import { t } from '../i18n';
 
 export type Shown = Pick<Answer, 'latex' | 'approx' | 'plusC'>;
@@ -21,8 +22,33 @@ const plainNumber = (a: Approx, decimal = numberFormat.value.decimal) =>
 /** Verliert das eingestellte Zahlenformat bei diesem Wert Stellen? */
 const kept = (a: Approx) => Number(plainNumber(a, '.')) === Number(a[0]);
 
+/**
+ * Mit Einheit steht immer die Dezimalzahl groß da; `decimal` zeigt daneben den genauen Wert.
+ * Gerundetes schreibt der Kern mit 15 Ziffern, alles Kürzere ist genau.
+ */
+function withUnit({ number, unit }: { number: string; unit: string }, approx: Approx, decimal: boolean): { main: string; side: string; mainIsDecimal: boolean } {
+  const near = approxLatex(approx);
+  const add = (n: string) => `${/[+]|(?<!^|\{)-/.test(n) ? `\\left(${n}\\right)` : n}\\,${unit}`;
+  const plain = /^(-?)(\d+)(?:\{,\}(\d+))?(?:\\cdot10\^\{-?\d+\})?$/.exec(number);
+  if (plain) {
+    const [, sign, whole, rest = ''] = plain;
+    const exact = (whole! + rest).replace(/^0+/, '').length <= (rest ? 14 : 15) && kept(approx);
+    const pow = 10n ** BigInt(rest.length);
+    const top = BigInt(whole! + rest);
+    let [g, b] = [top, pow];
+    while (b) [g, b] = [b, g % b];
+    const side = decimal && exact && rest && !number.includes('cdot') ? `= ${sign}\\frac{${top / g}}{${pow / g}}` : '';
+    return { main: `${exact ? '' : '\\approx '}${add(near)}`, side, mainIsDecimal: true };
+  }
+  // Bruch und Näherung samt Einheit passen nicht nebeneinander in die schmale Anzeige.
+  const long = number.replace(/\\[a-z]+|\D/g, '').length > 12;
+  return { main: `\\approx ${add(near)}`, side: decimal && !long ? `= ${number}` : '', mainIsDecimal: true };
+}
+
 /** Ergebnis als exakte Form und Dezimalwert; `decimal` tauscht, was groß steht. */
 export function present(a: Shown, decimal: boolean): { main: string; side: string; mainIsDecimal: boolean } {
+  const parts = a.latex && a.approx && splitUnit(a.latex);
+  if (parts) return withUnit(parts, a.approx!, decimal);
   const near = a.approx && approxLatex(a.approx);
   const c = a.plusC ? '+C' : '';
   if (!a.latex || (near && a.latex.length > 160)) return { main: near ? `\\approx ${near}` : '', side: '', mainIsDecimal: true };
@@ -31,6 +57,8 @@ export function present(a: Shown, decimal: boolean): { main: string; side: strin
     const count = t('{n} Stellen', { n: a.latex.replace('-', '').length });
     return decimal ? { main: a.latex, side: '', mainIsDecimal: false } : { main: `\\approx ${near}`, side: `\\text{${count}}`, mainIsDecimal: true };
   }
+  // Ein Bruch mit Millionen im Nenner sagt niemandem etwas; ½ ⇄ 0,5 zeigt ihn trotzdem.
+  if (/^-? ?\\frac\{\d+\}\{\d{7,}\}$/.test(a.latex)) decimal = !decimal;
   const exact = isExactDecimal(a.latex) && !!a.approx && kept(a.approx);
   if (!near) return { main: a.latex + c, side: '', mainIsDecimal: false };
   if (/^-? ?\d{1,10}$/.test(a.latex)) return { main: (exact ? near : `\\approx ${near}`) + c, side: '', mainIsDecimal: false };

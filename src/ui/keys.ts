@@ -2,7 +2,7 @@ import type { KeyKind } from './sound';
 
 export type Command =
   | 'second' | 'left' | 'right' | 'up' | 'down' | 'ok' | 'back' | 'clear' | 'undo' | 'redo' | 'equals' | 'decimalEquals'
-  | 'decimal' | 'angle' | 'history' | 'copy' | 'vars' | 'store' | 'search' | 'help';
+  | 'decimal' | 'angle' | 'menu' | 'history' | 'copy' | 'vars' | 'store' | 'search' | 'help' | 'settings';
 /** Entweder ein Befehl oder etwas zum Einfügen: `tex` im Formelfeld, `text` in Textfeldern. */
 export type Action = { cmd: Command; repeat?: boolean } | { tex: string; text: string };
 export interface Key {
@@ -24,6 +24,7 @@ export const ICON = {
   back: svg('M9 5h11v14H9l-6-7zM12 9.500l5 5M17 9.500l-5 5'),
   undo: svg('M8 5 4 9l4 4M4.500 9H14a5.500 5.500 0 0 1 0 11h-3'),
   up: svg('M6 14.500 12 8.500l6 6'), down: svg('M6 9.500l6 6 6-6'), left: svg('M14.500 6l-6 6 6 6'), right: svg('M9.500 6l6 6-6 6'),
+  full: svg('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'),
   gear: svg('M4 7h9M17 7h3M4 17h3M11 17h9M15 4.800v4.400M9 14.800v4.400'),
   min: svg('M6 12.500h12'), close: svg('M7 7l10 10M17 7 7 17'), copy: svg('M9 9h10v11H9zM15 9V4H5v11h4'), trash: svg('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'),
 };
@@ -32,7 +33,7 @@ const MIXED = svg('M2 8.500h6v7H2zM13.500 3h7v5.500h-7zM11 12h12M13.500 15.500h7
 
 export const NAV: Key[] = [
   key('second', '2nd', 'Zweitbelegung', cmd('second'), 'two'),
-  key('history', 'Verlauf', 'Verlauf', cmd('history'), undefined, sec('Kopieren', 'Letztes Ergebnis kopieren', cmd('copy'))),
+  key('menu', 'Menü', 'Menü', cmd('menu'), undefined, sec('Verlauf', 'Verlauf', cmd('history'))),
   key('vars', 'Var', 'Variablen', cmd('vars'), undefined, sec('Sichern', 'In Variable speichern', cmd('store'))),
   key('undo', ICON.undo, 'Rückgängig', cmd('undo', true), undefined, sec('Vor', 'Wiederholen', cmd('redo', true))),
   key('search', 'Suche', 'Funktion suchen', cmd('search'), undefined, sec('Hilfe', 'Hilfe', cmd('help'))),
@@ -75,6 +76,13 @@ export const PADS: Key[][] = [
 export const KEYS = new Map([...NAV, ...PAD, ...MATH, ...PADS.flat()].map((k) => [k.id, k]));
 export const soundKind = (k: Key | undefined): KeyKind => (k?.look === 'eq' ? 'large' : k?.look === 'n' || k?.look === 'o' ? 'number' : 'small');
 
+/** Buchstabenebene: 2nd zweimal drücken, dann tragen die Tasten diese Zeichen. */
+export const LETTERS: Record<string, string> = {
+  square: '"', power: '=',
+  ...Object.fromEntries([...MATH.map((k) => k.id), '7', '8', '9', '4', '5', '6', 'times', 'divide', '1', '2', '3', 'plus', 'minus', '0'].map((id, i) => [id, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i]!])),
+  ',': '␣', exp: '_', ans: '⇧',
+};
+
 /** Welche Taste des Rechners sich bei einer Taste der PC-Tastatur mitbewegt. */
 const PC: Record<string, string> = {
   '*': 'times', '/': 'frac', ':': 'divide', '.': ',', '+': 'plus', '-': 'minus', '=': 'equals', Enter: 'equals', Backspace: 'back', Delete: 'back',
@@ -83,8 +91,14 @@ const PC: Record<string, string> = {
 };
 export const keyForPc = (k: string): string | undefined => PC[k] ?? (/^[0-9,]$/.test(k) ? k : undefined);
 
-export interface Fn { name: string; hint: string; words: string; act: Action }
-const fn = (name: string, hint: string, words: string, tex: string): Fn => ({ name, hint, words, act: put(tex, `${name}(`) });
+/** Gruppen des Katalogs, gleichzeitig seine Funktionstasten. */
+export const FN_GROUPS = ['Grund', 'Algebra', 'Analysis', 'Zahlen', 'Winkel', 'Komplex'] as const;
+export interface Fn { name: string; hint: string; words: string; act: Action; group: (typeof FN_GROUPS)[number] }
+const GROUP: Record<string, Fn['group']> = Object.fromEntries((Object.entries({
+  Algebra: 'vereinfachen ausmult faktor ln log log₂ logₐ Σ Π nCr nPr n!', Analysis: '∫dx d/dx d²/dx² lim ∞', Zahlen: 'ggT kgV mod runden ganz abrunden aufrunden sgn min max zufall istprim',
+  Winkel: '° sin cos tan sin⁻¹ cos⁻¹ tan⁻¹ cot sec csc sinh cosh tanh arsinh arcosh artanh', Komplex: 'i Re Im Arg konj',
+}) as [Fn['group'], string][]).flatMap(([g, names]) => names.split(' ').map((n) => [n, g])));
+const fn = (name: string, hint: string, words: string, tex: string): Fn => ({ name, hint, words, act: put(tex, `${name}(`), group: GROUP[name.replace(' ', '')] ?? 'Grund' });
 const call = (n: string, args = '(#0)') => `\\operatorname{${n}}${args}`;
 /** Alles, was die Suche findet. */
 export const CATALOG: Fn[] = [

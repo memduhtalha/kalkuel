@@ -3,22 +3,29 @@ import type { Action, Command } from './keys';
 import { moveRight, resetTyping } from './field';
 import { localLatex, numberFormat } from '../core/format';
 import { t as tr } from '../i18n';
-import { ans, mode, say } from './state';
+import { ans, mode, say, sheet } from './state';
 
 /** Das Formelfeld, in das die Tasten schreiben, solange kein anderes Textfeld den Fokus hat. */
 let field: MathfieldElement | null = null;
-const handlers = new Map<Command, () => void>();
+interface Entry { c: Command; f: () => unknown; level: number }
+let handlers: Entry[] = [];
 
 export const setField = (f: MathfieldElement | null) => (field = f);
 export const getField = () => (field?.isConnected ? field : null);
-/** Der offene Bildschirm bestimmt, was =, AC und ähnliche Tasten bei ihm tun. */
-export function onCommand(map: Partial<Record<Command, () => void>>): () => void {
-  for (const [c, f] of Object.entries(map)) handlers.set(c as Command, f);
-  return () => {
-    for (const [c, f] of Object.entries(map)) if (handlers.get(c as Command) === f) handlers.delete(c as Command);
-  };
+/**
+ * Das offene Bild bestimmt, was =, AC und ähnliche Tasten bei ihm tun; `false` als Antwort gibt die Taste weiter.
+ * Ebenen: 0 Bereich (Richtungen erst, wenn das Feld nicht weiterkann), 1 Ansicht darin (Richtungen vor dem Feld), 10 Blatt darüber.
+ */
+export function onCommand(map: Partial<Record<Command, () => unknown>>, level = 0): () => void {
+  const mine = Object.entries(map).map(([c, f]) => ({ c: c as Command, f, level }));
+  handlers = [...handlers, ...mine];
+  return () => { handlers = handlers.filter((h) => !mine.includes(h)); };
 }
-export const handler = (c: Command) => handlers.get(c);
+/** Unter einem offenen Blatt ruhen die Tasten des Bereichs. */
+export function handler(c: Command, from = 0): Entry['f'] | undefined {
+  const least = Math.max(from, sheet.value ? 10 : 0);
+  return handlers.filter((h) => h.c === c && h.level >= least).reduce<Entry | undefined>((a, b) => (!a || b.level >= a.level ? b : a), undefined)?.f;
+}
 
 export type TextField = HTMLInputElement | HTMLTextAreaElement;
 export function textField(): TextField | null {
@@ -33,6 +40,8 @@ function edit(t: TextField, text: string, from = t.selectionStart!, to = t.selec
   if (text) document.execCommand('insertText', false, text);
   else if (from !== to) document.execCommand('delete');
 }
+
+export const write = (text: string) => { const t = textField(); if (t) edit(t, text); };
 
 /** Hoch oder runter in einem mehrzeiligen Text, möglichst in derselben Spalte. */
 function moveLine(t: TextField, step: 1 | -1): void {
@@ -57,7 +66,7 @@ export function insert(a: Extract<Action, { tex: string }>, typed = false): void
     const own = t instanceof HTMLInputElement && a.tex.startsWith('\\ln') ? 'ln(' : a.text;
     const text = t.dataset.decimal && a.text === '.' ? numberFormat.value.decimal : own;
     // Zahlenfelder nehmen nur, was in eine Zahl gehört.
-    if (!text || (t.dataset.only === 'number' && !/^[\d.,/-]$/.test(text))) return say(tr('Diese Taste geht hier nicht'));
+    if (!text || (t.dataset.only && !/^[\d.,/-]$/.test(text))) return say(tr('Diese Taste geht hier nicht'));
     edit(t, text);
     if (text === '()') t.setSelectionRange(t.selectionStart! - 1, t.selectionStart! - 1);
     return;
@@ -74,6 +83,9 @@ export function insert(a: Extract<Action, { tex: string }>, typed = false): void
   // Beim Integral beginnt die Eingabe im Integranden, die Grenzen sind freiwillig.
   f.insert(local(tex), { format: 'latex', selectionMode: tex.includes('#') ? 'placeholder' : 'after', scrollIntoView: true });
 }
+
+/** Kommt die Bewegung im Feld gerade von der PC-Tastatur und nicht von uns? */
+export const native = { value: true };
 
 export const settled = () => new Promise<void>((done) => setTimeout(done, 20));
 
@@ -97,8 +109,10 @@ export function editCommand(c: Command): boolean {
   if (!f) return false;
   if (c in MOVES) {
     f.focus();
+    native.value = false;
     if (c === 'right') moveRight(f);
     else f.executeCommand(MOVES[c as keyof typeof MOVES]);
+    native.value = true;
     return true;
   }
   return false;

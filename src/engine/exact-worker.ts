@@ -1,5 +1,5 @@
 import type { loadPyodide as LoadPyodide } from 'pyodide';
-import pythonSource from './exact.py?raw';
+import { installCore } from './modules';
 
 export type ToWorker =
   | { type: 'init'; interrupt: SharedArrayBuffer }
@@ -35,9 +35,9 @@ async function load(interrupt: SharedArrayBuffer): Promise<void> {
   // packageBaseUrl ausdrücklich setzen: sonst ist als Ausweichadresse ein CDN eingetragen.
   const pyodide = await loadPyodide({ indexURL: base, packageBaseUrl: base });
   await pyodide.loadPackage('sympy');
-  pyodide.runPython(pythonSource);
-  evaluate = pyodide.globals.get('evaluate');
-  pyodide.globals.set('emit', (text: string) => port.postMessage({ type: 'text', id: current, text }));
+  const core = installCore(pyodide);
+  evaluate = core.evaluate;
+  core.onText((text) => port.postMessage({ type: 'text', id: current, text }));
   // Einmal rechnen lassen: die erste echte Rechnung ist dann schon schnell.
   evaluate(WARM_UP);
   flag = new Uint8Array(interrupt);

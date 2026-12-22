@@ -1,0 +1,25 @@
+.steps{flex:1;min-height:0;display:flex;flex-direction:column}
+.steps .task,.steps .math,.steps .detail{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.steps .task>div,.steps .math>div,.steps .detail>div{line-height:1.5}.steps .tex{display:inline-block;white-space:nowrap;margin-right:.26em}.steps .claims .tex{margin-right:1.3em}
+.steps .task{flex:none;padding:.55em .9em .1em;font-size:1.3em;text-align:center}
+.steps .head{flex:none;margin-top:.3em}.steps .head b{margin-left:.8em;font-weight:400;color:var(--mark)}
+/* Maßband: Die Teilung ist auf das Band gedruckt und läuft beim Blättern mit */
+.steps .tape{position:relative;flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;overscroll-behavior:contain}
+.steps .tape::after{content:"";display:block;height:55%}
+.steps .step{position:relative;padding:.7em .9em .75em 3.7em;color:var(--soft);cursor:default;animation:drawn .24s ease-out both;
+  background:repeating-linear-gradient(var(--line) 0 var(--px),transparent var(--px) .5em) left top/.55em 100% no-repeat,linear-gradient(var(--soft),var(--soft)) left top/1.05em var(--px) no-repeat}
+.steps .n{position:absolute;left:1.4em;top:.62em;font-size:.95em}
+.steps .rule{margin:0;line-height:1.35}.steps .rule .tex{margin:0;font-size:1.08em;color:var(--ink)}
+.steps .math{margin-top:.15em}.steps .detail{color:var(--soft);font-size:1.05em;margin-top:.2em}
+.steps .more{position:absolute;right:.9em;top:.7em;font-size:.86em;color:var(--mark)}
+.steps [aria-current]{color:var(--ink)}
+.steps [aria-current]::before{content:"";position:absolute;left:0;right:0;top:0;height:max(var(--px)*2,.12em);background:linear-gradient(90deg,var(--hot) 3.2em,transparent 3.2em)}
+.steps [aria-current] .n{color:var(--hot)}.steps [aria-current] .rule{font-size:1.12em}
+.steps [aria-current] .math{font-size:1.45em;margin-top:.25em}.steps [aria-current] .more{position:static;display:block;margin-top:.5em}
+.steps .d1{padding-left:4.7em}.steps .d2{padding-left:5.7em}.steps .d3,.steps .d4{padding-left:6.6em}
+.steps .d1,.steps .d2,.steps .d3,.steps .d4{background-size:.55em 100%,.8em var(--px)}
+.steps .end .answer{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .15em;overflow-x:auto;scrollbar-width:none;color:var(--mark);font-size:1.3em}
+.steps .end+.end{padding-top:.2em;background-image:repeating-linear-gradient(var(--line) 0 var(--px),transparent var(--px) .5em),none}
+.steps .end[aria-current] .answer{font-size:1.75em}.steps .answer .side{order:2;margin-left:.6em;font-size:.62em;color:var(--soft)}.steps .says{margin:.2em 0 0;font-size:1.2em;color:var(--mark)}
+@keyframes drawn{from{opacity:0;transform:translateY(.4em)}}
+@media(prefers-reduced-motion:reduce){.steps .step{animation:none}}

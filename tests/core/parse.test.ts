@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { numberFormat } from '../../src/core/format';
 import type { Expr, FnName } from '../../src/core/ast';
-import { canonical, parse, parseEquation } from '../../src/core/parse';
+import { canonical, isEquation, parse, parseEquation } from '../../src/core/parse';
+import { findUnit } from '../../src/core/quantity';
 
 const num = (v: string | number): Expr => ({ t: 'num', v: String(v) });
 const sym = (n: string): Expr => ({ t: 'sym', n });
@@ -88,10 +89,42 @@ describe('parse meldet Fehler', () => {
   ['Tausenderpunkt', '1.234,56', 'Komma'],
   ])('%s', (_n, latex, part) => expect(error(latex).message).toContain(part));
 });
+describe('Einheiten', () => {
+  const S = String.raw;
+  const u = (name: string): Expr => ({ ...findUnit(name)! });
+  const [km, h, m, s, kg] = ['km', 'h', 'm', 's', 'kg'].map(u) as [Expr, Expr, Expr, Expr, Expr];
+  test.each<[string, Expr]>([
+    [S`5\mathrm{km}`, mul(num(5), km)], [S`5\,\mathrm{km}+300\,\mathrm{m}`, add(mul(num(5), km), mul(num(300), m))],
+    [S`5\operatorname{\mathrm{km}}`, mul(num(5), km)],
+    [S`120\,\mathrm{km}/\mathrm{h}\to\mathrm{m}/\mathrm{s}`, { t: 'to', x: mul(num(120), div(km, h)), u: div(m, s) }],
+    [S`\frac{120\mathrm{km}}{\mathrm{h}}`, div(mul(num(120), km), h)],
+    [S`5\,\mathrm{m}/\mathrm{s}^2`, mul(num(5), div(m, pow(s, num(2))))],
+    [S`5\,\mathrm{kg}\cdot\mathrm{m}/\mathrm{s}^{2}`, mul(num(5), div(mul(kg, m), pow(s, num(2))))],
+    [S`100\,\mathrm{km}/2\,\mathrm{h}`, div(mul(num(100), km), mul(num(2), h))],
+    [S`100\div50\,\mathrm{km}/\mathrm{h}`, div(num(100), mul(num(50), div(km, h)))],
+    [S`1\,\mathrm{h}\,30\,\mathrm{min}`, add(mul(num(1), h), mul(num(30), u('min')))],
+    [S`5\,\mathrm{km}\to A`, { t: 'store', x: mul(num(5), km), to: 'A' }],
+    [S`5\,\mathrm{km}\to\mathrm{m}\to A`, { t: 'store', x: { t: 'to', x: mul(num(5), km), u: m }, to: 'A' }],
+    [S`3\,\mathrm{d}`, mul(num(3), u('d'))], [S`30\degree\to\mathrm{rad}`, { t: 'to', x: { t: 'deg', x: num(30) }, u: u('rad') }],
+    // Alles Bisherige bleibt, was es war
+    ['2m', mul(num(2), sym('m'))], ['5A', mul(num(5), { t: 'var', n: 'A' })], ['3a', mul(num(3), sym('a'))], ['km', mul(sym('k'), sym('m'))],
+    [S`\operatorname{min}(3;4)`, fn('min', num(3), num(4))], [S`2\mathrm{min}(3;4)`, mul(num(2), fn('min', num(3), num(4)))], ['6/2(1+2)', div(num(6), mul(num(2), add(num(1), num(2))))],
+    [S`\mathrm{Ans}\cdot2\,\mathrm{km}`, mul({ t: 'ans' }, num(2), km)],
+  ])('%s', (latex, tree) => expect(parse(latex)).toEqual({ ok: true, value: tree }));
+  test.each([[S`5\,\mathrm{km}\,3`, 'Rechenzeichen'], [S`5\mathrm{foo}`, 'foo'], [S`5\,\mathrm{km}\to`, 'A bis Z']])('%s meldet einen Fehler', (latex, part) => {
+    const r = parse(latex);
+    expect(!r.ok && r.error.message).toContain(part);
+  });
+});
 describe('mit Dezimalpunkt', () => {
   beforeEach(() => { numberFormat.value = { ...numberFormat.value, decimal: '.' }; });
   afterEach(() => { numberFormat.value = { ...numberFormat.value, decimal: ',' }; });
   test('trennt das Komma Werte', () => expect(parse(String.raw`\operatorname{gcd}(12,18)`)).toEqual({ ok: true, value: fn('ggT', num(12), num(18)) }));
   test('bleibt {,} aus gespeicherten Ergebnissen ein Dezimalzeichen', () => expect(parse('0{,}5')).toEqual({ ok: true, value: num('0.5') }));
   test('canonical speichert unabhängig von der Einstellung', () => expect(canonical(String.raw`\operatorname{gcd}(1.5,18)`)).toBe(String.raw`\operatorname{gcd}(1{,}5;18)`));
+});
+
+test('das = unter dem Summenzeichen macht noch keine Gleichung', () => {
+  expect(isEquation('\\sum_{k=1}^{4}k^2')).toBe(false);
+  expect(isEquation('\\sum_{k=1}^{4}k=10')).toBe(true);
 });

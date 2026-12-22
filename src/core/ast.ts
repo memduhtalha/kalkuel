@@ -1,3 +1,5 @@
+/** Einheit mit allem, was der Kern braucht: f Faktor zu SI, d Größenart nach m, kg, s, A, K, mol, bit, rad, o Nullpunkt vor dem Faktor. */
+export interface Unit { t: 'unit'; n: string; f: string; d: number[]; o?: string }
 /** Formelbaum: einzige Darstellung einer Formel zwischen Eingabe und Rechenkernen. */
 export type Expr =
   | { t: 'num'; v: string } // exakt, mit Punkt: "0.1"
@@ -6,6 +8,8 @@ export type Expr =
   | { t: 'var'; n: string } // A–Z, Speicher
   | { t: 'const'; n: 'e' | 'i' | 'pi' | 'inf' }
   | { t: 'ans' }
+  | Unit
+  | { t: 'to'; x: Expr; u: Expr } // umrechnen, nur ganz außen oder in store
   | { t: 'add'; a: Expr[] }
   | { t: 'mul'; a: Expr[]; of?: true } // of: Prozent vom Wert davor, 200+19%
   | { t: 'neg' | 'pct' | 'fact' | 'deg'; x: Expr }

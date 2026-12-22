@@ -1,0 +1,27 @@
+/* Lösen */
+.eqs{flex:none;padding:.5em .7em .55em}.eqs.many{display:grid;gap:.25em;padding-left:1.3em;position:relative}
+.eqs.many::before{content:"";position:absolute;left:.65em;top:.7em;bottom:.7em;width:.35em;border:solid var(--mark);border-width:var(--px) 0 var(--px) max(var(--px)*2,.1em)}
+.solve .line .end{overflow-x:auto;scrollbar-width:none;min-width:0}
+/* Matrix */
+.edit{flex:none;display:flex;align-items:center;gap:1em;padding:.6em .9em;border-bottom:var(--px) solid var(--line)}
+.edit .name b{display:block;font-size:2em;font-weight:300;line-height:1}.edit .name small{color:var(--soft);white-space:nowrap}
+.brackets{display:grid;gap:.1em .3em;padding:.1em .5em;flex:1;max-width:24em;border:max(var(--px)*2,.1em) solid var(--ink);border-width:0 max(var(--px)*2,.1em);border-radius:.55em}
+.brackets input{text-align:center;font-size:1.05em;padding:.12em .1em;border-color:transparent;width:100%}
+.sizing .brackets{border-color:var(--hot)}.sizing .name small{color:var(--hot)}
+.matrix .line{overflow-x:auto;scrollbar-width:none}.matrix .line .end{color:var(--ink);padding:.15em 0}.matrix .line .start{min-width:7em}
+/* Zahlensysteme */
+.hex{padding:.35em .9em .5em;gap:.12em}
+.base{display:grid;grid-template-columns:2.6em minmax(0,1fr);align-items:center;color:var(--soft)}.base input{font-family:var(--mono);font-size:1.1em;padding:.12em .4em;border-color:var(--line)}
+.base.bad input{color:var(--warn);border-color:var(--warn)}
+.hex .note,.hex .error{padding:.35em 0;line-height:1.2}.hex .note b{color:var(--mark);font-weight:400}
+.bits{display:grid;gap:.9em;flex:none;margin-top:auto;padding-bottom:.85em}.bitrow{display:grid;grid-template-columns:repeat(var(--n),1fr)}
+.bits button{position:relative;height:1.6em;padding:0;font-family:var(--mono);color:var(--soft);border-bottom:var(--px) solid var(--line)}
+.bits .gap{margin-left:.35em}.bits small{position:absolute;left:0;right:0;top:100%;font:.68em/1.3 var(--label);color:var(--soft)}
+.bits .on{color:var(--paper);background:var(--mark)}.bits button:hover{border-color:var(--ink)}.bits button:focus{outline:max(var(--px)*2,1.5px) solid var(--hot);outline-offset:0;z-index:1}
+.bits.many{gap:.75em}.bits.many button{height:1.3em}
+/* Python */
+.python textarea{flex:3;min-height:0;border:0;resize:none;padding:.5em .9em;font:max(1em,12px)/1.45 var(--mono);background:none;color:var(--ink);caret-color:var(--hot);outline:none;user-select:text;tab-size:4;scrollbar-width:thin}
+.python .head{margin:0;border-top:var(--px) solid var(--line);padding-top:.35em}
+.output{flex:2;min-height:0;overflow:auto;margin:0;padding:.3em .9em;font:max(1em,12px)/1.4 var(--mono);color:var(--mark);user-select:text;white-space:pre-wrap;scrollbar-width:thin}.output b{color:var(--warn);font-weight:400}
+
+.crossing{flex:1 1 8em;min-height:5.5em;width:calc(100% - 1.8em);margin:.4em .9em .5em}.solve .rows:not(:last-child){flex:0 1 auto;min-height:4.8em}

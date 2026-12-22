@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { gridStep, pan, readWheel, specialPoints, toPixel, toWorld, zoomAt } from '../../src/ui/camera';
+import { curve, framed, glide, gridStep, minorSteps, pan, readWheel, settledAt, toPixel, toWorld, zoomAt } from '../../src/ui/camera';
 
-const cam = { x: 1, y: 2, scale: 0.02 };
+const cam = { x: 1, y: 2, sx: 0.02, sy: 0.02 };
 const size = { w: 400, h: 300 };
 const wheel = { deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, shiftKey: false };
 
@@ -24,14 +24,6 @@ test('Gitterabstand', () => {
   expect(gridStep(0.02, 50)).toBe(1);
   expect(gridStep(0.03, 50)).toBe(2);
 });
-test('besondere Punkte ohne Polstellen', () => {
-  const ps = specialPoints([(x) => x ** 3 - 3 * x, (x) => x], -4, 4);
-  const at = (kind: string) => ps.filter((p) => p.kind === kind).map((p) => Number(p.x.toFixed(4)));
-  expect(at('extremum').sort()).toEqual([-1, 1]);
-  expect(at('cross').sort((a, b) => a - b)).toEqual([-2, 0, 2]);
-  expect(specialPoints([(x) => 1 / x], -4, 4)).toEqual([]);
-});
-import { curve } from '../../src/ui/camera';
 test('Kurven: steil verbunden, Pole und Sprünge getrennt, Rand genau', () => {
   expect(curve((x) => 1000 * x, -6, 6, 400, 0.1)).toHaveLength(1);
   expect(curve((x) => 1 / x, -6.01, 6, 400, 0.1)).toHaveLength(2);
@@ -41,8 +33,37 @@ test('Kurven: steil verbunden, Pole und Sprünge getrennt, Rand genau', () => {
   expect(root![0]![0]).toBeCloseTo(0, 6);
   expect(root![0]![1]).toBeCloseTo(0, 3);
 });
-test('zu dichte Punkte einer Art fallen weg, andere bleiben', () => {
-  const ps = specialPoints([(x) => Math.sin(50 * x), (x) => x - 1], -4, 4);
-  expect(ps.some((p) => p.kind === 'zero' && Math.abs(p.x - 1) < 1e-6)).toBe(true);
-  expect(ps.length).toBeLessThan(60);
+test('nur eine Achse zoomen', () => {
+  const c = zoomAt(cam, size, 50, 80, 0.5, 'y');
+  expect(c.sx).toBe(cam.sx);
+  expect(c.sy).toBe(0.01);
+  expect(toWorld(c, size, 50, 80).y).toBeCloseTo(toWorld(cam, size, 50, 80).y, 12);
+});
+test('Gleiten: die festgehaltene Stelle wandert unterwegs nicht', () => {
+  const goal = zoomAt(cam, size, 50, 80, 0.2);
+  const fixed = toWorld(cam, size, 50, 80);
+  let c = cam;
+  for (let i = 0; i < 40; i++) {
+    c = glide(c, goal, 0.3);
+    const { px, py } = toPixel(c, size, fixed.x, fixed.y);
+    expect(px).toBeCloseTo(50, 6);
+    expect(py).toBeCloseTo(80, 6);
+  }
+  expect(settledAt(c, goal, size)).toBe(true);
+  expect(settledAt(cam, goal, size)).toBe(false);
+});
+test('Gleiten beim Verschieben', () => {
+  const half = glide(cam, pan(cam, 100, 0), 0.5);
+  expect(half.x).toBeCloseTo((cam.x + pan(cam, 100, 0).x) / 2, 12);
+  expect(half.sx).toBe(cam.sx);
+});
+test('Ausschnitt füllt die Fläche', () => {
+  const c = framed({ x0: -2, x1: 6, y0: 0, y1: 30 }, size);
+  expect(toPixel(c, size, -2, 30)).toEqual({ px: 0, py: 0 });
+  expect(toPixel(c, size, 6, 0)).toEqual({ px: 400, py: 300 });
+});
+test('Teilstriche', () => {
+  expect(minorSteps(1)).toBe(10);
+  expect(minorSteps(0.2)).toBe(4);
+  expect(minorSteps(5000)).toBe(5);
 });

@@ -5,79 +5,77 @@ import { CONSTANT_GROUPS, type Constant, constantLatex, searchConstants, shownLa
 import { numberFormat } from '../../core/format';
 import { toLatex } from '../../core/units';
 import { EN, t } from '../../i18n';
-import { ICON } from '../keys';
-import { persisted, sheet } from '../state';
+import { useSoft } from '../soft';
+import { persisted } from '../state';
 import { onCommand } from '../target';
 import { Tex } from '../Tex';
-import { arrow, copyText, Icon, keepFocus, pressFocused, step, toCalc, typeInto } from './Units';
+import { copyText, keepFocus, toCalc, useLanding, useLetters, useVisible } from './Units';
 import './constants.css';
 
 const group = persisted<string>('constants', 'all');
 const query = signal('');
+/** Welche Konstante der Cursor hat */
+const at = signal(0);
 
 /** Eine Suche geht über alle Gruppen, sonst fände man die gesuchte Konstante manchmal nicht. */
 const shown = (): Constant[] => {
   const all = searchConstants(query.value, EN);
   return query.value.trim() || !CONSTANT_GROUPS.some((g) => g.id === group.value) ? all : all.filter((c) => c.group === group.value);
 };
-const use = (c: Constant) => toCalc(constantLatex(c));
 /** Alle Stellen, denn mit zehn wäre die Angabe ungenauer als die Messung. */
 const plain = (c: Constant) => c.value.replace('.', numberFormat.value.decimal).replace(/e(-?)(\d+)$/, (_, s: string, e: string) => `·10^${s && '−'}${e}`).replace(/^-/, '−');
+const SHORT: Record<string, string> = { universal: 'Univers.', electric: 'Elektr.', particles: 'Teilchen', atom: 'Atom', heat: 'Wärme', space: 'Weltall' };
 
 export function Constants() {
   const root = useRef<HTMLDivElement>(null);
-  const box = () => root.current?.querySelector<HTMLInputElement>('input') ?? null;
+  const box = useRef<HTMLInputElement>(null);
   const list = shown();
   const searching = !!query.value.trim();
   const all = !searching && !CONSTANT_GROUPS.some((g) => g.id === group.value);
+  const c = list[Math.min(at.value, list.length - 1)];
 
   useEffect(() => {
     query.value = '';
-    const go = () => { if (!pressFocused() && query.value.trim() && shown()[0]) use(shown()[0]!); };
-    const focused = () => shown().find((c) => c.id === (document.activeElement as HTMLElement | null)?.dataset.pick);
+    const now = () => shown()[at.value];
+    const move = (by: number) => () => { at.value = Math.max(0, Math.min(shown().length - 1, at.value + by)); };
+    const use = () => { const x = now(); if (x) toCalc(constantLatex(x)); };
     return onCommand({
-      equals: go, ok: go, up: () => step('up', box()), down: () => step('down', box()),
-      clear: () => { query.value = ''; box()?.focus(); },
-      copy: () => { const c = focused() ?? (query.value.trim() ? shown()[0] : undefined); if (c) copyText(plain(c)); },
+      equals: use, ok: use, up: move(-1), down: move(1), right: () => { const x = now(); if (x) copyText(plain(x)); },
+      clear: () => { if (!query.value) group.value = 'all'; query.value = ''; at.value = 0; },
     });
   }, []);
-  useEffect(() => { if (!sheet.value) box()?.focus(); }, [sheet.value]);
-  useEffect(() => { root.current!.querySelector('.rows')!.scrollTop = 0; }, [query.value, group.value]);
+  useLetters();
+  useLanding(() => box.current?.focus());
+  useVisible(root, c?.id);
+  useSoft(CONSTANT_GROUPS.map((g) => ({
+    label: t(SHORT[g.id]!), on: !searching && group.value === g.id,
+    act: () => { group.value = group.value === g.id && !query.value ? 'all' : g.id; query.value = ''; at.value = 0; },
+  })));
 
-  const keys = (e: KeyboardEvent) => {
-    const dir = arrow(e);
-    if (dir === 'up' || dir === 'down') { e.preventDefault(); step(dir, box()); } else typeInto(e, box());
-  };
   return (
-    <div class="view constants" ref={root} onPointerDown={keepFocus} onKeyDown={keys} onClick={() => { if (document.activeElement === document.body) box()?.focus(); }}>
-      <div class="bar">
-        <input type="text" spellcheck={false} value={query.value} aria-label={t('Konstante suchen')} placeholder={t('Konstante suchen, zum Beispiel Planck')} onInput={(e) => (query.value = e.currentTarget.value)} />
-        {searching && <Icon d={ICON.close} label={t('Suche leeren')} onClick={() => { query.value = ''; box()?.focus(); }} />}
+    <div class="view constants" ref={root} onPointerDown={keepFocus}>
+      <div class="ask-line">
+        <input ref={box} type="text" spellcheck={false} value={query.value} aria-label={t('Konstante suchen')} placeholder={t('Tippen zum Suchen')} onInput={(e) => { query.value = e.currentTarget.value; at.value = 0; }} />
+        <span>{t('OK setzt ein, → kopiert')}</span>
       </div>
-      <div class="rows">
-        {!searching && (
-          <div class="groups" role="group" aria-label={t('Gruppe')}>
-            {[{ id: 'all', name: 'Alle' }, ...CONSTANT_GROUPS].map((g) => <button key={g.id} class="chip" aria-pressed={g.id === 'all' ? all : g.id === group.value} onClick={() => (group.value = g.id)}>{t(g.name)}</button>)}
-          </div>
-        )}
-        {list.map((c, i) => (
-          <Fragment key={c.id}>
-            {all && c.group !== list[i - 1]?.group && <h3>{t(CONSTANT_GROUPS.find((g) => g.id === c.group)!.name)}</h3>}
-            <div class="row hist">
-              <button data-pick={c.id} title={t('In Rechnen einsetzen')} onClick={() => use(c)}>
-                <span class="sym"><Tex>{c.symbol}</Tex></span>
-                <span class="what">
-                  <span class="name">{t(c.name)}</span>
-                  <span class="num"><Tex>{shownLatex(c)}</Tex> <span>{c.unit}</span></span>
-                  <small>{c.uncertainty === null ? t('exakt') : <Tex>{`\\pm ${toLatex(c.uncertainty)}`}</Tex>}</small>
-                </span>
-              </button>
-              <Icon d={ICON.copy} label={t('{name} kopieren', { name: t(c.name) })} onClick={() => copyText(plain(c))} />
+      {c && (
+        <div class="chosen" role="status">
+          <div class="value"><Tex>{`${c.symbol}=${shownLatex(c)}`}</Tex> <span>{c.unit}</span></div>
+          <div class="about"><span>{t(c.name)}</span><span class={c.uncertainty === null ? 'exact' : ''}>{c.uncertainty === null ? t('exakt') : <Tex>{`\\pm ${toLatex(c.uncertainty)}`}</Tex>}</span></div>
+        </div>
+      )}
+      <div class="rows" role="listbox" aria-label={t('Konstanten')}>
+        {list.map((x, i) => (
+          <Fragment key={x.id}>
+            {all && x.group !== list[i - 1]?.group && <h3 class="head">{t(CONSTANT_GROUPS.find((g) => g.id === x.group)!.name)}</h3>}
+            <div class="line" role="option" aria-selected={x === c} onClick={() => { if (x === c) toCalc(constantLatex(x)); else at.value = i; }}>
+              <span class="start"><b><Tex>{x.symbol}</Tex></b><span>{t(x.name)}</span></span>
+              <span class="end"><Tex>{shownLatex(x)}</Tex> {x.unit}</span>
             </div>
           </Fragment>
         ))}
         {!list.length && <p class="empty">{t('Nichts gefunden.')}</p>}
-        {!searching && <p class="empty">{t('Werte: CODATA 2022 (NIST). ± ist die Standardunsicherheit.')}</p>}
+        {!searching && <p class="note">{t('Werte: CODATA 2022 (NIST). ± ist die Standardunsicherheit.')}</p>}
       </div>
     </div>
   );
