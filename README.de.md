@@ -6,9 +6,7 @@
 
 Kalkül ist ein wissenschaftlicher Taschenrechner für Windows. Er rechnet mit exakten Werten: 1/3 bleibt 1/3 und √2 bleibt √2, der Dezimalwert steht daneben. Gedacht ist er für alle, die rechnen, in der Schule, im Studium oder im Beruf.
 
-<!-- Bildschirmfoto, sobald es docs/screenshot.png gibt:
 ![Kalkül mit einer Rechnung in der Anzeige](docs/screenshot.png)
--->
 
 ## Was er kann
 

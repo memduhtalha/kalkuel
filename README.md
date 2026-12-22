@@ -6,9 +6,7 @@
 
 Kalkül is a scientific calculator for Windows. It works with exact values, so 1/3 stays 1/3 and √2 stays √2, and it shows the decimal value next to the result. It is meant for anyone who calculates: at school, at university or at work.
 
-<!-- Screenshot, once docs/screenshot.png exists:
 ![Kalkül with a calculation on the display](docs/screenshot.png)
--->
 
 ## What it does
 
