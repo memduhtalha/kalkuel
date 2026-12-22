@@ -17,8 +17,8 @@ npm run dev
 | Path | Contents |
 |---|---|
 | `src/core` | reading formulas, fast numeric evaluation, number formatting. No interface code. |
-| `src/engine` | exact math: `exact.py` uses SymPy and runs in a web worker through Pyodide |
-| `src/ui` | interface. `areas.ts` lists the areas, `screens/` has one file per area. |
+| `src/engine` | exact math: `exact.py` and the modules next to it use SymPy and run in a web worker through Pyodide |
+| `src/ui` | interface. `areas.ts` lists the areas, `screens/` has one file per area, `views/` the sheets that open on top. |
 | `src/i18n` | translations |
 | `src-tauri` | the Windows app around the interface, and the installer settings |
 | `tests` | `*.test.ts` run in Vitest, `usage.mjs` operates the interface in Edge |

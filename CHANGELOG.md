@@ -9,14 +9,21 @@ There is no released version yet.
 ### Added
 
 - Calculate: exact results with fractions, roots, derivatives, integrals and limits, with a preview while typing
-- Graph: up to four functions with zeros, extrema and intersections
-- Solve: equations, also with parameters
-- Matrix: determinant, inverse, rank, eigenvalues and transpose
+- Units in calculations, for example 120 km/h → m/s
+- Step-by-step solutions for calculations, derivatives, integrals, limits and equations
+- Insight into a result: prime factors, divisors, closed forms, many digits, and whether an equation holds
+- Dial: turn a number in a calculation and watch the result follow
+- Graph: up to four functions with exact zeros, extrema and intersections, areas, tangents and sliders
+- Solve: equations and systems of equations, also with parameters
+- Formulas: 131 formulas that work out the missing quantity
+- Matrix: determinant, inverse, rank, eigenvalues and transpose, and calculations with two matrices
 - Number bases: 8 to 64 bits, with clickable bits
 - Python: small programs with SymPy
-- Table: values of two functions, ready to copy into a spreadsheet
+- Table: values of up to four functions, ready to copy into a spreadsheet
 - Statistics: data lists, regression and distributions
 - Units and physical constants
+- Function keys F1 to F6 below the display, and operation with the casing keys alone
+- Dark and light display
 - Menu with all areas, short welcome on the first start
 - English and German interface, decimal point or comma, fixed, scientific and engineering notation
 - Percent works like on everyday calculators: 200+19% is 238

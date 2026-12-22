@@ -262,8 +262,10 @@ async function early() {
 async function system() {
   const { browser, page, press, area, errors } = await open({ url, locale: 'en-US', welcome: true });
   check('Begrüßung auf Englisch', await page.locator('.welcome p').innerText(), (v) => v.startsWith('Everything works'));
-  await press('soft:0');
-  check('F1 schließt die Begrüßung', await page.locator('.sheet').count(), 0);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(150);
+  check('Enter schließt die Begrüßung', await page.locator('.sheet').count(), 0);
+  check('die Sprache bleibt', await page.evaluate(() => document.documentElement.lang), 'en');
   await page.keyboard.type('gcd(12,18)+1.5');
   await page.keyboard.press('Enter');
   check('englische Schreibweise', await result(page, 0), 7.5);

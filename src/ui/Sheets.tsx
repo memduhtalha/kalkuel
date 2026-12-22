@@ -164,19 +164,20 @@ function Settings({ onTest }: { onTest: () => void }) {
 
 /** Kurz und ohne Zwang: Sprache wählen, drei Hinweise, los. */
 function Welcome() {
-  useFirst();
+  // Der Cursor steht auf „Los geht’s“: OK und Enter fangen einfach an, die Sprache liegt eine Zeile darüber.
+  useEffect(() => focusStop(stops()[1]!), []);
   useSoft([{ label: t('Los'), act: close, on: true }], 10);
   return (
     <div class="rows welcome">
       <h2>Kalkül</h2>
       <p>{t('Alles geht mit den Knöpfen, mit der Maus oder über die Tastatur.')}</p>
       <Choice label={t('Sprache')} value={lang.value} set={setLang} options={LANG_OPTIONS} />
+      <Line onClick={close}>{t('Los geht’s')}</Line>
       <dl>
         <dt>F1–F6</dt><dd>{t('Die sechs Tasten unter der Anzeige tun immer das, was direkt darüber steht.')}</dd>
         <dt>{t('Menü')}</dt><dd>{t('Führt in alle Bereiche, vom Graph bis zur Formelsammlung.')}</dd>
         <dt>2nd</dt><dd>{t('Einmal drücken: gelbe Funktionen. Zweimal: Buchstaben auf allen Tasten.')}</dd>
       </dl>
-      <Line onClick={close}>{t('Los geht’s')}</Line>
     </div>
   );
 }

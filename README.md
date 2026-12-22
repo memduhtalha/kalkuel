@@ -12,16 +12,25 @@ Kalkül is a scientific calculator for Windows. It works with exact values, so 1
 
 | Area | What it is for |
 |---|---|
-| Calculate | Fractions, roots, powers, logarithms, trigonometry and complex numbers, plus derivatives, integrals, limits, sums and products. With history and variables. |
-| Graph | Up to four functions in one plot, with zeros, extrema and intersections. Drag and zoom with mouse, touchpad or finger. |
-| Solve | Equations with one unknown, also with parameters. If there is no exact solution, Kalkül looks for approximate ones and says so. |
-| Table | Values of two functions as a table, with your own start, end and step. Copies to spreadsheets. |
+| Calculate | Fractions, roots, powers, logarithms, trigonometry and complex numbers, plus derivatives, integrals, limits, sums and products. Units are part of the calculation: 120 km/h → m/s. With history and variables. |
+| Graph | Up to four functions in one plot. Trace a curve, read off exact zeros, extrema and intersections, measure areas, draw tangents, and move sliders for letters such as a in a·sin(x). |
+| Solve | Equations and systems with up to four equations, also with parameters, and a plot of both sides. If there is no exact solution, Kalkül looks for approximate ones and says so. |
+| Table | Values of up to four functions in an endless table. Type an x to jump there. Copies to spreadsheets. |
 | Statistics | Mean, median, quartiles and spread of your data, five kinds of regression, and normal, binomial, Poisson, t and χ² distributions |
-| Units | 16 groups from length to data size, metric and imperial, with a search |
+| Units | 16 groups from length to data size, metric and imperial, on two scales that slide against each other |
 | Constants | 48 constants (CODATA 2022) with their uncertainty, ready to insert into a calculation |
-| Matrix | Determinant, inverse, rank, eigenvalues and transpose for up to 5 × 5 |
+| Formulas | 131 formulas that calculate: fill in what you know and get the missing quantity, with units and a sketch where it helps |
+| Matrix | Determinant, inverse, rank, eigenvalues and transpose for up to 5 × 5, and calculations with two matrices |
 | Number bases | Decimal, hexadecimal, octal and binary with 8 to 64 bits, signed or unsigned. Every bit can be clicked. |
 | Python | Small programs, with SymPy included |
+
+For a result, Kalkül can do more than show a number:
+
+- **Steps** shows the solution step by step, for equations in several ways.
+- **Insight** tells you what is special about it, such as prime factors, divisors or a known closed form, and checks whether an equation holds always, never or only for certain values.
+- **Dial** turns any number in the calculation while the result follows.
+
+Everything can be operated with the keys on the casing alone. Mouse, touchpad, touch and the PC keyboard work as well.
 
 Kalkül runs entirely on your own computer, without internet access and without an account. The interface is available in English and German, and the decimal separator and number format can be set.
 

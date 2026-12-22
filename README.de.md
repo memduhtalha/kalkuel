@@ -12,16 +12,25 @@ Kalkül ist ein wissenschaftlicher Taschenrechner für Windows. Er rechnet mit e
 
 | Bereich | Wofür |
 |---|---|
-| Rechnen | Brüche, Wurzeln, Potenzen, Logarithmen, Winkelfunktionen und komplexe Zahlen, dazu Ableitungen, Integrale, Grenzwerte, Summen und Produkte. Mit Verlauf und Variablen. |
-| Graph | Bis zu vier Funktionen in einem Bild, mit Nullstellen, Extrempunkten und Schnittpunkten. Ziehen und zoomen mit Maus, Touchpad oder Finger. |
-| Lösen | Gleichungen mit einer Unbekannten, auch mit Parametern. Gibt es keine exakte Lösung, sucht Kalkül Näherungen und sagt das dazu. |
-| Tabelle | Werte von zwei Funktionen mit eigenem Start, Ende und Schritt. Lässt sich in Tabellenprogramme kopieren. |
+| Rechnen | Brüche, Wurzeln, Potenzen, Logarithmen, Winkelfunktionen und komplexe Zahlen, dazu Ableitungen, Integrale, Grenzwerte, Summen und Produkte. Einheiten rechnen mit: 120 km/h → m/s. Mit Verlauf und Variablen. |
+| Graph | Bis zu vier Funktionen in einem Bild. Kurven abfahren, Nullstellen, Extrempunkte und Schnittpunkte exakt ablesen, Flächen messen, Tangenten zeichnen und Buchstaben wie a in a·sin(x) mit Reglern verstellen. |
+| Lösen | Gleichungen und Systeme aus bis zu vier Gleichungen, auch mit Parametern, dazu ein Bild beider Seiten. Gibt es keine exakte Lösung, sucht Kalkül Näherungen und sagt das dazu. |
+| Tabelle | Werte von bis zu vier Funktionen in einer endlosen Tabelle. Ein getipptes x springt direkt dorthin. Lässt sich in Tabellenprogramme kopieren. |
 | Statistik | Mittelwert, Median, Quartile und Streuung eigener Daten, fünf Arten von Regression, dazu Normal-, Binomial-, Poisson-, t- und χ²-Verteilung |
-| Einheiten | 16 Gruppen von Länge bis Datenmenge, metrisch und angloamerikanisch, mit Suche |
+| Einheiten | 16 Gruppen von Länge bis Datenmenge, metrisch und angloamerikanisch, auf zwei Skalen, die gegeneinander gleiten |
 | Konstanten | 48 Konstanten (CODATA 2022) mit Unsicherheit, direkt in eine Rechnung einsetzbar |
-| Matrix | Determinante, Inverse, Rang, Eigenwerte und Transponierte bis 5 × 5 |
+| Formeln | 131 Formeln, die mitrechnen: Bekanntes eintragen, die fehlende Größe erscheint, mit Einheiten und wo es hilft mit Skizze |
+| Matrix | Determinante, Inverse, Rang, Eigenwerte und Transponierte bis 5 × 5, dazu Rechnen mit zwei Matrizen |
 | Zahlensysteme | Dezimal, hexadezimal, oktal und binär mit 8 bis 64 Bit, mit oder ohne Vorzeichen. Jedes Bit lässt sich anklicken. |
 | Python | Kleine Programme, SymPy ist dabei |
+
+Zu einem Ergebnis zeigt Kalkül mehr als eine Zahl:
+
+- **Weg** zeigt die Lösung Schritt für Schritt, bei Gleichungen auf mehrere Arten.
+- **Einblick** zeigt, was daran besonders ist, zum Beispiel Primfaktoren, Teiler oder eine bekannte exakte Form, und prüft, ob eine Gleichung immer, nie oder nur für bestimmte Werte stimmt.
+- **Drehen** verstellt eine Zahl in der Rechnung, das Ergebnis läuft mit.
+
+Alles lässt sich allein mit den Tasten auf dem Gehäuse bedienen. Maus, Touchpad, Touch und die PC-Tastatur gehen genauso.
 
 Kalkül läuft vollständig auf dem eigenen Rechner, ohne Internet und ohne Konto. Die Oberfläche gibt es auf Deutsch und Englisch, Dezimalzeichen und Zahlenformat sind einstellbar.
 
