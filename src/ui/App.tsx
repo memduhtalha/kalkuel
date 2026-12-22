@@ -18,13 +18,13 @@ import { Units } from './screens/Units';
 import { insertEquals, Solve } from './screens/Solve';
 import { Sheets } from './Sheets';
 import { KeySound } from './sound';
-import { angle, busy, engine, engineState, entries, mode, say, second, sheet, theme, tilt, toast, volume } from './state';
-import { focusNow, nextPlaceholder, typedPower, typeKey } from './field';
+import { numberFormat } from '../core/format';
+import { angle, big, busy, engine, engineState, entries, mode, onTop, say, second, sheet, soundStyle, theme, tilt, toast, volume } from './state';
+import { focusNow, nextPlaceholder, relayKey, typedPower, typeKey } from './field';
 import { continues, editCommand, getField, handler, insert, textField } from './target';
 
 const sound = new KeySound();
 sound.prepare();
-const big = signal(false);
 const wide = signal(false);
 const down = signal<ReadonlySet<string>>(new Set());
 
@@ -43,7 +43,7 @@ function perform(a: Action): void {
     case 'second': return;
     case 'history': case 'vars': case 'search': case 'help': sheet.value = sheet.value === c ? null : c; return;
     case 'angle': angle.value = angle.value === 'rad' ? 'deg' : 'rad'; return;
-    case 'copy': return copy(entries.value.at(-1));
+    case 'copy': return (handler('copy') ?? (() => copy(entries.value.at(-1))))();
     case 'store': {
       sheet.value = null;
       const f = getField();
@@ -64,8 +64,8 @@ function perform(a: Action): void {
   }
   // Im Programmtext und in Zahlenfeldern gehen Bearbeitungstasten zuerst an das Feld.
   if (special && !(textField() && (c === 'back' || c === 'left' || c === 'right'))) return special();
-  if (!editCommand(c)) { if (c !== 'up' && c !== 'down') say('Diese Taste geht hier nicht'); return; }
-  if (c === 'clear' && textField() instanceof HTMLTextAreaElement) say('Gelöscht, ↶ holt es zurück');
+  if (!editCommand(c)) { if (c !== 'up' && c !== 'down') say(t('Diese Taste geht hier nicht')); return; }
+  if (c === 'clear' && textField() instanceof HTMLTextAreaElement) say(t('Gelöscht, ↶ holt es zurück'));
 }
 
 /** Taste sichtbar und hörbar drücken. Gibt die Funktion zum Loslassen zurück. */
@@ -157,6 +157,7 @@ function keyDown(e: KeyboardEvent): void {
     const n = e.key === '0' ? 10 : Number(e.key);
     if (n >= 1 && n <= AREAS.length) { e.preventDefault(); openMode(AREAS[n - 1]!.id); }
     if (e.key === 'm') { e.preventDefault(); sheet.value = sheet.value === 'menu' ? null : 'menu'; }
+    if (e.key === ',') { e.preventDefault(); sheet.value = sheet.value === 'settings' ? null : 'settings'; }
     if (e.key === 'k') { e.preventDefault(); perform({ cmd: 'search' }); }
     if (e.key === 'Enter') { e.preventDefault(); handler('equals')?.(); }
     return;
@@ -171,19 +172,21 @@ function keyDown(e: KeyboardEvent): void {
   const el = id ? document.querySelector(`.k[data-key="${CSS.escape(id)}"], .pad [data-key="${CSS.escape(id)}"]`) : null;
   if (id && el && !e.repeat) { release(e.code); releases.set(e.code, hold(id, el)); }
 
-  const t = textField();
+  const text = textField();
   const inField = !!getField()?.contains(e.target as Node) || e.target === getField();
   if (e.key === 'Escape') {
     e.preventDefault();
     e.stopPropagation();
     // Esc löscht kein Programm: es stoppt den Lauf oder verlässt den Editor.
-    if (t instanceof HTMLTextAreaElement) { if (busy.value) engine.cancel(); else document.querySelector<HTMLElement>('.run')?.focus(); }
+    if (text instanceof HTMLTextAreaElement) { if (busy.value) engine.cancel(); else document.querySelector<HTMLElement>('.run')?.focus(); }
     else perform({ cmd: 'clear' });
     return;
   }
-  if (t instanceof HTMLTextAreaElement) return;
+  if (text instanceof HTMLTextAreaElement) return;
+  // Eine mit Tab erreichte Schaltfläche löst Enter selbst aus.
+  if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) return;
   if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); handler('equals')?.(); return; }
-  if (t) {
+  if (text) {
     if (mode.value === 'matrix' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); handler(e.key === 'ArrowUp' ? 'up' : 'down')?.(); }
     return;
   }
@@ -206,8 +209,8 @@ function keyDown(e: KeyboardEvent): void {
   }
   // Lostippen geht immer, auch wenn gerade kein Feld aktiv ist.
   if (!inField && e.key.length === 1 && !e.altKey && !(e.target instanceof HTMLButtonElement && e.key === ' ')) {
-    // Der Browser schreibt das Zeichen dann selbst ins Feld, so zählt es auch für Kürzel wie sin und abs.
     focusNow(f);
+    if (typeKey(f, e.key) || relayKey(f, e)) { e.preventDefault(); e.stopPropagation(); }
   }
 }
 let dead = false;
@@ -239,14 +242,18 @@ const Html = ({ html, ...rest }: { html: string; class?: string }) => <span {...
 function Cap({ k, bare = false }: { k: Key; bare?: boolean }) {
   const alt = second.value && !!k.second;
   const pressed = down.value.has(k.id);
-  const label = alt ? k.second!.name : k.name;
+  // Komma und Semikolon tauschen bei Dezimalpunkt ihre Rolle.
+  const point = numberFormat.value.decimal === '.' && k.id === ',';
+  const cap = (html: string) => (point ? (html === ',' ? '.' : ',') : t(html));
+  const name = (s: string) => t(point ? (s === 'Komma' ? 'Punkt' : 'Komma') : s);
+  const label = name(alt ? k.second!.name : k.name);
   return (
     <div class={`kw${bare ? ' bare' : ''}`} data-key={k.id}>
-      {k.second && <button type="button" class="alt" data-key={k.id} data-second="" tabIndex={-1} aria-label={k.second.name} title={k.second.name}><Html html={k.second.label} /></button>}
+      {k.second && <button type="button" class="alt" data-key={k.id} data-second="" tabIndex={-1} aria-label={name(k.second.name)} title={name(k.second.name)}><Html html={cap(k.second.label)} /></button>}
       <button type="button" class={`k ${k.look ?? ''}${pressed ? ' down' : ''}${alt ? ' as-alt' : ''}`} data-key={k.id} tabIndex={-1} aria-label={label}
         title={label === k.label ? undefined : label} aria-pressed={k.id === 'second' ? second.value : undefined}
         onClick={(e) => { if (e.detail === 0) press(k, second.value); }}>
-        <Html class="cap" html={alt ? k.second!.label : k.label} />
+        <Html class="cap" html={cap(alt ? k.second!.label : k.label)} />
         {k.look === 'two' && <i class="led" />}
       </button>
     </div>
@@ -257,7 +264,7 @@ function Pad() {
   return (
     <div class="pad">
       {PAD.map((k) => (
-        <button type="button" key={k.id} class={`dir-${k.id}${down.value.has(k.id) ? ' pressed' : ''}`} data-key={k.id} tabIndex={-1} aria-label={k.name}
+        <button type="button" key={k.id} class={`dir-${k.id}${down.value.has(k.id) ? ' pressed' : ''}`} data-key={k.id} tabIndex={-1} aria-label={t(k.name)}
           onClick={(e) => { if (e.detail === 0) press(k, false); }} dangerouslySetInnerHTML={{ __html: k.label }} />
       ))}
     </div>
@@ -267,6 +274,7 @@ function Pad() {
 export function App() {
   const device = useRef<HTMLDivElement>(null);
   sound.volume = volume.value;
+  sound.style = soundStyle.value;
 
   useEffect(() => {
     const el = device.current!;
@@ -300,6 +308,7 @@ export function App() {
 
   const Screen = SCREENS[mode.value];
   const win = isTauri() ? getCurrentWindow() : null;
+  useEffect(() => { void win?.setAlwaysOnTop(onTop.value); }, [onTop.value]);
   const state = engineState.value;
   return (
     <div class={`stage ${theme.value}${tilt.value ? ' tilt' : ''}`}>
@@ -313,21 +322,21 @@ export function App() {
                 <b>Kalkül</b>
               </div>
               <div class="win">
-                <button aria-label="Einstellungen" title="Einstellungen" onClick={() => (sheet.value = sheet.value === 'settings' ? null : 'settings')} dangerouslySetInnerHTML={{ __html: ICON.gear }} />
-                {win && <button aria-label="Verkleinern" title="Verkleinern" onClick={() => void win.minimize()} dangerouslySetInnerHTML={{ __html: ICON.min }} />}
-                {win && <button aria-label="Schließen" title="Schließen" onClick={() => void win.close()} dangerouslySetInnerHTML={{ __html: ICON.close }} />}
+                <button aria-label={t('Einstellungen')} title={`${t('Einstellungen')} (${t('Strg')} + ,)`} onClick={() => (sheet.value = sheet.value === 'settings' ? null : 'settings')} dangerouslySetInnerHTML={{ __html: ICON.gear }} />
+                {win && <button aria-label={t('Fenster verkleinern')} title={t('Fenster verkleinern')} onClick={() => void win.minimize()} dangerouslySetInnerHTML={{ __html: ICON.min }} />}
+                {win && <button aria-label={t('Schließen')} title={t('Schließen')} onClick={() => void win.close()} dangerouslySetInnerHTML={{ __html: ICON.close }} />}
               </div>
             </div>
             <div class="glass">
               <div class="screen">
-                <div class="state">
+                <div class="state" data-engine={state}>
                   <b>{t(area(mode.value).name)}</b>
-                  <span class="mid" role="status">{toast.value || (state === 'loading' ? 'Exakter Kern lädt …' : state === 'failed' ? 'Exakter Kern fehlt' : '')}</span>
-                  <button title="Winkel umschalten" onClick={() => perform({ cmd: 'angle' })}>{angle.value === 'rad' ? 'Rad' : 'Grad'}</button>
-                  <button title={big.value ? 'Tasten zeigen' : 'Tasten ausblenden, Bildschirm groß'} aria-pressed={big.value} onClick={() => (big.value = !big.value)}>{big.value ? 'Tasten' : 'Groß'}</button>
+                  <span class="mid" role="status">{toast.value || (state === 'loading' ? t('Exakter Kern lädt …') : state === 'failed' ? t('Exakter Kern fehlt') : '')}</span>
+                  <button title={t('Winkel umschalten')} onClick={() => perform({ cmd: 'angle' })}>{t({ rad: 'Rad', deg: 'Grad', gon: 'Gon' }[angle.value])}</button>
+                  <button title={big.value ? t('Tasten zeigen') : t('Tasten ausblenden, Bildschirm groß')} aria-pressed={big.value} onClick={() => (big.value = !big.value)}>{big.value ? t('Tasten') : t('Groß')}</button>
                 </div>
                 <Screen />
-                <Sheets onTest={() => { sound.volume = volume.value; sound.play('number', 'down'); setTimeout(() => sound.play('number', 'up'), 110); }} />
+                <Sheets onTest={() => { sound.volume = volume.value; sound.style = soundStyle.value; sound.play('number', 'down'); setTimeout(() => sound.play('number', 'up'), 110); }} />
               </div>
             </div>
             <div class="keys">

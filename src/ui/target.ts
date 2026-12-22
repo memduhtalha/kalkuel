@@ -1,6 +1,8 @@
 import type { MathfieldElement } from 'mathlive';
 import type { Action, Command } from './keys';
 import { moveRight, resetTyping } from './field';
+import { localLatex, numberFormat } from '../core/format';
+import { t as tr } from '../i18n';
 import { ans, mode, say } from './state';
 
 /** Das Formelfeld, in das die Tasten schreiben, solange kein anderes Textfeld den Fokus hat. */
@@ -42,15 +44,20 @@ function moveLine(t: TextField, step: 1 | -1): void {
   t.setSelectionRange(at, at);
 }
 
+/** Funktionsnamen, Dezimalzeichen und Trennzeichen so, wie sie gerade eingestellt sind. */
+const local = (tex: string) => (tex === ',' ? numberFormat.value.decimal : localLatex(tex.replace(/\\operatorname\{(\w+)\}/g, (_, n: string) => `\\operatorname{${tr(n)}}`)));
+
 export const continues = (value: string) => value === '' && mode.value === 'calc' && ans.value !== null;
 
 /** `typed`: kommt von der PC-Tastatur, offene Klammern und Kästchen bleiben gemerkt. */
 export function insert(a: Extract<Action, { tex: string }>, typed = false): void {
   const t = textField();
   if (t) {
-    const text = t.dataset.decimal === ',' && a.text === '.' ? ',' : a.text;
+    // In Python heißt der natürliche Logarithmus log, in Rechenfeldern eindeutig ln.
+    const own = t instanceof HTMLInputElement && a.tex.startsWith('\\ln') ? 'ln(' : a.text;
+    const text = t.dataset.decimal && a.text === '.' ? numberFormat.value.decimal : own;
     // Zahlenfelder nehmen nur, was in eine Zahl gehört.
-    if (!text || (t.dataset.only === 'number' && !/^[\d.,/-]$/.test(text))) return say('Diese Taste geht hier nicht');
+    if (!text || (t.dataset.only === 'number' && !/^[\d.,/-]$/.test(text))) return say(tr('Diese Taste geht hier nicht'));
     edit(t, text);
     if (text === '()') t.setSelectionRange(t.selectionStart! - 1, t.selectionStart! - 1);
     return;
@@ -65,7 +72,7 @@ export function insert(a: Extract<Action, { tex: string }>, typed = false): void
   // Steht die ganze Zahl schon da, fehlt nur noch der Bruch.
   if (tex.startsWith('#?\\!') && /\d$/.test(f.getValue(f.position - 1, f.position))) tex = tex.slice(2);
   // Beim Integral beginnt die Eingabe im Integranden, die Grenzen sind freiwillig.
-  f.insert(tex, { format: 'latex', selectionMode: tex.includes('#') ? 'placeholder' : 'after', scrollIntoView: true });
+  f.insert(local(tex), { format: 'latex', selectionMode: tex.includes('#') ? 'placeholder' : 'after', scrollIntoView: true });
 }
 
 export const settled = () => new Promise<void>((done) => setTimeout(done, 20));

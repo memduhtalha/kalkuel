@@ -408,8 +408,11 @@ class Output(io.TextIOBase):
         self.parts, self.sent = [], time.monotonic()
 
 
+NO_INPUT = "input() gibt es hier noch nicht. Schreibe die Werte direkt ins Programm."
+
+
 def no_input(_prompt=""):
-    raise RuntimeError("input() gibt es hier noch nicht. Schreibe die Werte direkt ins Programm.")
+    raise RuntimeError(NO_INPUT)
 
 
 def python(req):
@@ -435,7 +438,7 @@ def python(req):
                     line = tb.tb_lineno
                 tb = tb.tb_next
             message = problem.msg if isinstance(problem, SyntaxError) else problem
-            error = {"line": line, "text": f"{type(problem).__name__}: {message}"}
+            error = {"line": line, "text": NO_INPUT if str(message) == NO_INPUT else f"{type(problem).__name__}: {message}"}
     return {"ok": True, "output": "".join(out.parts), "error": error}
 
 

@@ -1,9 +1,10 @@
 // Startet Kalkül in einem eigenen, unsichtbaren Edge. Der Entwicklungsserver muss laufen (npm run dev).
 import { chromium } from '@playwright/test';
 
-export async function open({ width = 480, height = 900, scale = 1, url = 'http://localhost:1420', engine = true, locale = 'de-DE' } = {}) {
+export async function open({ width = 480, height = 900, scale = 1, url = 'http://localhost:1420', engine = true, locale = 'de-DE', welcome = false } = {}) {
   const browser = await chromium.launch({ channel: 'msedge' });
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, locale, permissions: ['clipboard-read', 'clipboard-write'] });
+  if (!welcome) await context.addInitScript(() => localStorage.setItem('kalkuel.welcome', 'true'));
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const errors = [];
@@ -11,7 +12,7 @@ export async function open({ width = 480, height = 900, scale = 1, url = 'http:/
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto(url);
   await page.waitForSelector('math-field').catch((e) => { throw new Error(`Oberfläche fehlt: ${errors.join(' | ') || e.message}`); });
-  if (engine) await page.waitForFunction(() => !document.querySelector('.state .mid').textContent.includes('lädt'), null, { timeout: 30000 });
+  if (engine) await page.waitForFunction(() => { const s = document.querySelector('.state'); return s?.dataset.engine ? s.dataset.engine !== 'loading' : !s?.textContent.includes('lädt'); }, null, { timeout: 30000 });
   /** Klickt Tasten des Rechners nach ihrer Kennung aus src/ui/keys.ts, zum Beispiel 'sin', '7', 'equals', 'mode:Graph'. */
   const press = async (...ids) => {
     for (const id of ids) {

@@ -2,6 +2,7 @@ import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { parseEquation } from '../../core/parse';
 import type { Failed, Solved } from '../../engine/client';
+import { message, t } from '../../i18n';
 import { MathInput, readLatex } from '../MathInput';
 import { angle, busy, engine, engineState, env, equation } from '../state';
 import { getField, onCommand, settled } from '../target';
@@ -54,25 +55,25 @@ export function Solve() {
   return (
     <div class="view calc">
       <div class="live top-input">
-        <MathInput value={equation.value} label="Gleichung" hint="Gleichung, zum Beispiel x² = 5x − 6" focus
+        <MathInput value={equation.value} label={t('Gleichung')} hint={t('Gleichung, zum Beispiel x² = 5x − 6')} focus
           onInput={(v) => { equation.value = v; solved.value = null; }} />
-        <button class="chip" title="Gleichheitszeichen einfügen" onPointerDown={(e) => e.preventDefault()} onClick={insertEquals}>=</button>
-        <button class="go" onClick={() => void solve()} disabled={engineState.value === 'loading'}>{engineState.value === 'loading' ? 'Lädt …' : 'Lösen'}</button>
+        <button class="chip" title={t('Gleichheitszeichen einfügen')} onPointerDown={(e) => e.preventDefault()} onClick={insertEquals}>=</button>
+        <button class="go" onClick={() => void solve()} disabled={engineState.value === 'loading'}>{engineState.value === 'loading' ? t('Lädt …') : t('Lösen')}</button>
       </div>
       <div class="list" role="status">
-        {busy.value && <p class="empty"><i class="spin" />Kalkül rechnet, AC bricht ab</p>}
+        {busy.value && <p class="empty"><i class="spin" />{t('Kalkül rechnet, AC bricht ab')}</p>}
         {!s && !busy.value && (
           <div class="empty">
-            Beispiele
+            {t('Beispiele')}
             <div class="examples">
-              {['x^2=5x-6', '\\cos(x)=x', 'ax+b=0', 'x^3-x=0'].map((t) => <button key={t} onClick={() => type(t)}><Tex>{t}</Tex></button>)}
+              {['x^2=5x-6', '\\cos(x)=x', 'ax+b=0', 'x^3-x=0'].map((x) => <button key={x} onClick={() => type(x)}><Tex>{x}</Tex></button>)}
             </div>
           </div>
         )}
-        {s && !s.ok && s.error.kind !== 'aborted' && <p class="error">{s.error.message}</p>}
+        {s && !s.ok && s.error.kind !== 'aborted' && <p class="error">{message(s.error)}</p>}
         {s?.ok && (
           <>
-            {s.text && <p class="note">{s.text}</p>}
+            {s.text && <p class="note">{message({ message: s.text, args: s.args })}</p>}
             {s.solutions.map((a, i) => (
               <div class="solution" key={i}>
                 <Tex>{s.solutions.length > 1 ? `${s.variable}_{${i + 1}}=` : `${s.variable}=`}</Tex>
@@ -80,8 +81,8 @@ export function Solve() {
               </div>
             ))}
             {s.families.map((f) => <div class="solution" key={f}><Tex>{`${s.variable}=${f}`}</Tex></div>)}
-            {s.conditions.length > 0 && <div class="note">Gilt für <Tex>{s.conditions.join(',\\; ')}</Tex></div>}
-            {!equation.value.includes('=') && <p class="note">Ohne Gleichheitszeichen gilt die rechte Seite als 0.</p>}
+            {s.conditions.length > 0 && <div class="note">{t('Gilt für')} <Tex>{s.conditions.join(',\\; ')}</Tex></div>}
+            {!equation.value.includes('=') && <p class="note">{t('Ohne Gleichheitszeichen gilt die rechte Seite als 0.')}</p>}
             {s.set && <div class="solution"><Tex>{`${s.variable}\\in ${s.set}`}</Tex></div>}
           </>
         )}

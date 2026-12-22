@@ -1,0 +1,13 @@
+.constants{padding:.35em .5em 0;gap:.35em}
+.constants .bar input{flex:1}
+.constants .rows{border-top:var(--px) solid var(--line);margin:0 -.5em;padding:0 .5em;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,18em),1fr));column-gap:1em;align-content:start}
+.constants .groups,.constants h3,.constants .empty{grid-column:1/-1}
+.groups{display:flex;flex-wrap:wrap;gap:.3em;padding:.4em .1em}.groups .chip{padding:.25em .6em}.groups .chip:hover:not([aria-pressed=true]){background:var(--tint)}
+.constants h3{margin:.5em .4em .1em;font-size:.88em;font-weight:600;color:var(--soft)}
+.constants .hist>button:first-child{align-items:baseline;text-align:left}
+.constants .hist>button:first-child:focus{background:var(--tint)}.constants .hist>button:focus-visible{outline-offset:-2px}
+.constants .sym{flex:none;min-width:2.4em;color:var(--mark)}
+.constants .what{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:.05em .8em;align-items:baseline}
+.constants .name{flex:0 0 100%}
+.constants .num{color:var(--soft)}.constants .num>span{white-space:nowrap}.constants .num .tex{font-size:1.05em;color:var(--ink)}
+.constants small{color:var(--soft);white-space:nowrap}.constants small .tex{font-size:1em}

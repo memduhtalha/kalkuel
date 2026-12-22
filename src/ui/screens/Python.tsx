@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import type { Output } from '../../engine/client';
+import { message, t } from '../../i18n';
 import { busy, code, engine, engineState } from '../state';
 import { onCommand } from '../target';
 
@@ -19,9 +20,9 @@ export async function runCode(): Promise<void> {
   busy.value = false;
   if (r.ok) {
     add(r.output);
-    problem.value = r.error ?? '';
-    if (!out.value && !r.error) out.value = 'Fertig, ohne Ausgabe.';
-  } else problem.value = r.error.kind === 'aborted' ? 'Gestoppt.' : r.error.message;
+    problem.value = !r.error ? '' : r.error.line ? t('Zeile {line}: {text}', { line: r.error.line, text: t(r.error.text) }) : t(r.error.text);
+    if (!out.value && !r.error) out.value = t('Fertig, ohne Ausgabe.');
+  } else problem.value = r.error.kind === 'aborted' ? t('Gestoppt.') : message(r.error);
 }
 
 const type = (text: string) => document.execCommand('insertText', false, text);
@@ -62,13 +63,13 @@ export function Python() {
   const loading = engineState.value === 'loading';
   return (
     <div class="view python">
-      <textarea spellcheck={false} value={code.value} aria-label="Programm" onInput={(e) => (code.value = e.currentTarget.value)} onKeyDown={(e) => indent(e, e.currentTarget)} />
+      <textarea spellcheck={false} value={code.value} aria-label={t('Programm')} onInput={(e) => (code.value = e.currentTarget.value)} onKeyDown={(e) => indent(e, e.currentTarget)} />
       <div class="output">
         <div class="bar">
           {busy.value
-            ? <button class="go stop" onClick={() => engine.cancel()}>Stopp</button>
-            : <button class="go run" onClick={() => void runCode()} disabled={loading}>{loading ? 'Lädt …' : 'Ausführen'}</button>}
-          <small>{busy.value ? 'läuft …' : 'Strg + Enter'}</small>
+            ? <button class="go stop" onClick={() => engine.cancel()}>{t('Stopp')}</button>
+            : <button class="go run" onClick={() => void runCode()} disabled={loading}>{loading ? t('Lädt …') : t('Ausführen')}</button>}
+          <small>{busy.value ? t('läuft …') : t('Strg + Enter')}</small>
         </div>
         <pre ref={pre}>{out.value}{problem.value && <b role="status">{out.value && !out.value.endsWith('\n') ? '\n' : ''}{problem.value}</b>}</pre>
       </div>

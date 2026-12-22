@@ -17,17 +17,15 @@ Kalkül ist ein wissenschaftlicher Taschenrechner für Windows. Er rechnet mit e
 | Rechnen | Brüche, Wurzeln, Potenzen, Logarithmen, Winkelfunktionen und komplexe Zahlen, dazu Ableitungen, Integrale, Grenzwerte, Summen und Produkte. Mit Verlauf und Variablen. |
 | Graph | Bis zu vier Funktionen in einem Bild, mit Nullstellen, Extrempunkten und Schnittpunkten. Ziehen und zoomen mit Maus, Touchpad oder Finger. |
 | Lösen | Gleichungen mit einer Unbekannten, auch mit Parametern. Gibt es keine exakte Lösung, sucht Kalkül Näherungen und sagt das dazu. |
-| Tabelle | Funktionswerte als Tabelle |
-| Statistik | Datenreihen, Regression und Verteilungen |
-| Einheiten | Einheiten umrechnen |
-| Konstanten | Naturkonstanten nachschlagen und verwenden |
+| Tabelle | Werte von zwei Funktionen mit eigenem Start, Ende und Schritt. Lässt sich in Tabellenprogramme kopieren. |
+| Statistik | Mittelwert, Median, Quartile und Streuung eigener Daten, fünf Arten von Regression, dazu Normal-, Binomial-, Poisson-, t- und χ²-Verteilung |
+| Einheiten | 16 Gruppen von Länge bis Datenmenge, metrisch und angloamerikanisch, mit Suche |
+| Konstanten | 48 Konstanten (CODATA 2022) mit Unsicherheit, direkt in eine Rechnung einsetzbar |
 | Matrix | Determinante, Inverse, Rang, Eigenwerte und Transponierte bis 5 × 5 |
 | Zahlensysteme | Dezimal, hexadezimal, oktal und binär mit 8 bis 64 Bit, mit oder ohne Vorzeichen. Jedes Bit lässt sich anklicken. |
 | Python | Kleine Programme, SymPy ist dabei |
 
-Tabelle, Statistik, Einheiten und Konstanten entstehen gerade und können noch unvollständig sein.
-
-Kalkül läuft vollständig auf dem eigenen Rechner, ohne Internet und ohne Konto. Die Oberfläche ist auf Deutsch. Eine englische Fassung kommt gerade dazu.
+Kalkül läuft vollständig auf dem eigenen Rechner, ohne Internet und ohne Konto. Die Oberfläche gibt es auf Deutsch und Englisch, Dezimalzeichen und Zahlenformat sind einstellbar.
 
 ## Aus dem Quelltext bauen
 

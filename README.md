@@ -17,17 +17,15 @@ Kalkül is a scientific calculator for Windows. It works with exact values, so 1
 | Calculate | Fractions, roots, powers, logarithms, trigonometry and complex numbers, plus derivatives, integrals, limits, sums and products. With history and variables. |
 | Graph | Up to four functions in one plot, with zeros, extrema and intersections. Drag and zoom with mouse, touchpad or finger. |
 | Solve | Equations with one unknown, also with parameters. If there is no exact solution, Kalkül looks for approximate ones and says so. |
-| Table | Function values as a table |
-| Statistics | Data sets, regression and distributions |
-| Units | Conversion between units |
-| Constants | Physical constants to look up and use |
+| Table | Values of two functions as a table, with your own start, end and step. Copies to spreadsheets. |
+| Statistics | Mean, median, quartiles and spread of your data, five kinds of regression, and normal, binomial, Poisson, t and χ² distributions |
+| Units | 16 groups from length to data size, metric and imperial, with a search |
+| Constants | 48 constants (CODATA 2022) with their uncertainty, ready to insert into a calculation |
 | Matrix | Determinant, inverse, rank, eigenvalues and transpose for up to 5 × 5 |
 | Number bases | Decimal, hexadecimal, octal and binary with 8 to 64 bits, signed or unsigned. Every bit can be clicked. |
 | Python | Small programs, with SymPy included |
 
-Table, Statistics, Units and Constants are being built right now and may be incomplete.
-
-Kalkül runs entirely on your own computer, without internet access and without an account. The interface is written in German. An English version is being added.
+Kalkül runs entirely on your own computer, without internet access and without an account. The interface is available in English and German, and the decimal separator and number format can be set.
 
 ## Build from source
 

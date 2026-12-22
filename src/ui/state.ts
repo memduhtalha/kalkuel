@@ -2,13 +2,14 @@ import { computed, effect, type Signal, signal } from '@preact/signals';
 import type { Expr } from '../core/ast';
 import type { Width } from '../core/bits';
 import type { Angle, Env } from '../core/fast';
-import type { Approx } from '../core/format';
+import { type Approx, NORMAL, type NumberFormat, numberFormat } from '../core/format';
 import { Engine } from '../engine/client';
 import { type Lang, lang, systemLang } from '../i18n';
 import { AREAS, type Mode } from './areas';
+import type { SoundStyle } from './sound';
 
 export type { Mode };
-export type Sheet = 'menu' | 'history' | 'vars' | 'search' | 'help' | 'settings' | 'licenses' | null;
+export type Sheet = 'welcome' | 'menu' | 'history' | 'vars' | 'search' | 'help' | 'settings' | 'licenses' | null;
 
 export interface Entry {
   id: number;
@@ -27,7 +28,7 @@ const KEY = 'kalkuel-v1';
 export interface MatrixInput { rows: number; cols: number; cells: string[][] }
 export interface BitsInput { value: string; width: Width; signed: boolean }
 interface Saved {
-  mode: Mode; lang: Lang; angle: Angle; theme: 'graphit' | 'hell'; volume: number; tilt: boolean;
+  mode: Mode; lang: Lang; angle: Angle; theme: 'graphit' | 'hell'; volume: number; tilt: boolean; format: NumberFormat; soundStyle: SoundStyle; onTop: boolean;
   entries: Entry[]; vars: Record<string, Stored>; ans: Expr | null; functions: string[]; equation: string; code: string; matrix: MatrixInput; bits: BitsInput;
 }
 function load(): Partial<Saved> {
@@ -60,18 +61,33 @@ export function persisted<T>(name: string, initial: T): Signal<T> {
 const OLD_MODES: Record<string, Mode> = { Rechnen: 'calc', Graph: 'graph', 'Lösen': 'solve', Matrix: 'matrix', Hex: 'base', Python: 'python' };
 const savedMode = OLD_MODES[saved.mode as string] ?? saved.mode;
 lang.value = saved.lang ?? systemLang();
+const usual = (l: Lang) => (l === 'de' ? ',' : '.');
+numberFormat.value = { ...NORMAL, decimal: usual(lang.value), ...saved.format };
+/** Wechselt die Sprache und, falls nicht anders eingestellt, das Dezimalzeichen gleich mit. */
+export function setLang(to: Lang): void {
+  if (numberFormat.value.decimal === usual(lang.value)) numberFormat.value = { ...numberFormat.value, decimal: usual(to) };
+  lang.value = to;
+}
+effect(() => { if (globalThis.document) document.documentElement.lang = lang.value; });
+
+const EXAMPLE = 'def ggT(a, b):\n    while b:\n        a, b = b, a % b\n    return a\n\nprint(ggT(84, 36))';
 
 export const mode = signal<Mode>(AREAS.some((a) => a.id === savedMode) ? savedMode! : 'calc');
 export const angle = signal<Angle>(saved.angle ?? 'rad');
 export const theme = signal<'graphit' | 'hell'>(saved.theme ?? 'graphit');
 export const volume = signal(saved.volume ?? 0.7);
+export const soundStyle = signal<SoundStyle>(saved.soundStyle ?? 'soft');
+/** Fenster bleibt über allen anderen. */
+export const onTop = signal(saved.onTop ?? false);
+/** Nur der Bildschirm, ohne Tasten. */
+export const big = persisted('big', false);
 export const tilt = signal(saved.tilt ?? false);
 export const entries = signal<Entry[]>(saved.entries ?? []);
 export const vars = signal<Record<string, Stored>>(saved.vars ?? {});
 export const ans = signal<Expr | null>(saved.ans ?? null);
 export const functions = signal<string[]>(saved.functions ?? ['x^3-3x', 'x']);
 export const equation = signal(saved.equation ?? '');
-export const code = signal(saved.code ?? 'def ggT(a, b):\n    while b:\n        a, b = b, a % b\n    return a\n\nprint(ggT(84, 36))');
+export const code = signal(saved.code ?? (lang.value === 'de' ? EXAMPLE : EXAMPLE.replaceAll('ggT', 'gcd')));
 
 const blank = () => Array.from({ length: 5 }, () => Array.from({ length: 5 }, () => '0'));
 const example = blank();
@@ -80,7 +96,10 @@ export const matrix = signal<MatrixInput>(saved.matrix ?? { rows: 2, cols: 2, ce
 export const bits = signal<BitsInput>(saved.bits ?? { value: '182', width: 8, signed: false });
 
 export const second = signal(false);
-export const sheet = signal<Sheet>(null);
+/** Beim allerersten Start kommt eine kurze Begrüßung. */
+const welcomed = persisted('welcome', Object.keys(saved).length > 0);
+export const sheet = signal<Sheet>(welcomed.value ? null : 'welcome');
+effect(() => { if (sheet.value !== 'welcome') welcomed.value = true; });
 export const toast = signal('');
 export const busy = signal(false);
 export const engineState = signal<'loading' | 'ready' | 'failed'>('loading');
@@ -104,7 +123,10 @@ const save = (data: Saved) => {
 };
 effect(() =>
   save({
-    mode: mode.value, lang: lang.value, angle: angle.value, theme: theme.value, volume: volume.value, tilt: tilt.value, entries: entries.value.slice(-1000),
+    mode: mode.value, lang: lang.value, angle: angle.value, theme: theme.value, volume: volume.value, tilt: tilt.value,
+    format: numberFormat.value, soundStyle: soundStyle.value, onTop: onTop.value, entries: entries.value.slice(-1000),
     vars: vars.value, ans: ans.value, functions: functions.value, equation: equation.value, code: code.value, matrix: matrix.value, bits: bits.value,
   }),
 );
+/** Vor dem Neuladen mit anderen Daten darf der alte Stand nicht mehr dazwischenfunken. */
+export const stopSaving = () => { clearTimeout(saveTimer); };

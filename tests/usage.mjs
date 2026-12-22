@@ -35,6 +35,13 @@ async function typed() {
     check(`getippt ${text}`, await result(page, n), Number(want.toPrecision(8)));
     n = (await saved(page)).entries.length;
   }
+  // Ohne Fokus lostippen: schon der erste Buchstabe zählt für Kürzel
+  for (const [text, want] of [['abs(3-5)', '\\left|3-5\\right|'], ['ggT(4;6)', 'ggT'], ['(1+2)', '\\left(1+2\\right)'], ['7/2', '\\frac72']]) {
+    await press('clear');
+    await page.evaluate(() => document.activeElement.blur());
+    await page.keyboard.type(text);
+    check(`lostippen ${text}`, await value(page), (v) => v.includes(want) && !v.includes('abs') && !v.startsWith('ggT'));
+  }
   check('getippt keine Fehler in der Konsole', errors, []);
   await browser.close();
 }
@@ -149,9 +156,121 @@ async function areas() {
   await browser.close();
 }
 
+/** Tabelle, Statistik, Einheiten und Konstanten im Zusammenspiel mit den Tasten am Gehäuse. */
+async function fresh() {
+  const { browser, page, press, area, errors } = await open({ url });
+  const text = () => page.locator('.view').innerText();
+  await area('table');
+  const start = page.locator('.view input[type=text]').first();
+  await start.click();
+  await start.fill('');
+  await press('ln');
+  check('ln im Tabellenfeld', await start.inputValue(), (v) => v.startsWith('ln('));
+  await start.fill('1/2');
+  await page.waitForTimeout(150);
+  check('Tabelle ab 1/2', await text(), (v) => v.includes('0,5') && v.includes('−1,375'));
+  await area('stats');
+  for (const v of ['2', '4', '4', '6']) { await press(v, 'equals'); }
+  await page.waitForTimeout(150);
+  check('Statistik über die Tasten', await text(), (v) => /Mittelwert[^\d]*4/.test(v) && v.includes('1,632993162'));
+  await area('units');
+  await press('2', 'second', 'history');
+  await page.waitForTimeout(150);
+  check('2nd Kopieren nimmt die Umrechnung', (await page.evaluate(() => navigator.clipboard.readText())).replace(',', '.'), (v) => Number(v) > 0);
+  await page.getByRole('button', { name: 'In Rechnen einsetzen' }).click();
+  await page.waitForTimeout(250);
+  check('Einheit in Rechnen', await value(page), (v) => v.length > 0);
+  await press('clear');
+  await area('constants');
+  await page.keyboard.type('Planck-K');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(250);
+  check('Konstante in Rechnen', await value(page), (v) => v.includes('6{,}62607015') && v.includes('-34'));
+  // Mit Tab erreichte Schaltfläche und Enter
+  await area('solve');
+  await page.keyboard.type('x+1=3');
+  await page.locator('.go').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.solution');
+  check('Neue Bereiche keine Fehler in der Konsole', errors, []);
+  await browser.close();
+}
+
+/** Sofort nach dem Start gerechnet: die Näherung wird exakt, sobald der Kern bereit ist. */
+async function early() {
+  const { browser, page, errors } = await open({ url, engine: false });
+  await page.keyboard.type('1/3+1/6');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.entry');
+  await page.keyboard.type('sqrt(8)');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('.state').dataset.engine === 'ready', null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const s = await saved(page);
+  check('Näherungen werden exakt', s.entries.map((e) => e.latex), ['\\frac{1}{2}', '2 \\sqrt{2}']);
+  check('der Hinweis ist weg', s.entries.flatMap((e) => e.notes), []);
+  await page.keyboard.type('Ans^2');
+  await page.keyboard.press('Enter');
+  check('Ans ist exakt', await result(page, 2), 8);
+  check('Start keine Fehler in der Konsole', errors, []);
+  await browser.close();
+}
+
+/** Begrüßung, Einstellungen, Sprache, Zahlenformat, Speicher M und Sicherung. */
+async function system() {
+  const { browser, page, press, area, errors } = await open({ url, locale: 'en-US', welcome: true });
+  check('Begrüßung auf Englisch', await page.locator('.welcome h2').innerText(), 'Welcome to Kalkül');
+  await page.keyboard.press('Enter');
+  check('Enter schließt die Begrüßung', await page.locator('.sheet').count(), 0);
+  await page.keyboard.type('gcd(12,18)+1.5');
+  await page.keyboard.press('Enter');
+  check('englische Schreibweise', await result(page, 0), 7.5);
+  check('gespeichert wird neutral', (await saved(page)).entries[0].input, (v) => v.includes('12;18') && v.includes('1{,}5'));
+  await press('1', ',', '5', 'equals');
+  check('Kommataste schreibt den Punkt', await result(page, 1), 1.5);
+  await press('second', 'fact', '5', 'ok', '2', 'equals');
+  check('nCr über die Tasten', await result(page, 2), 10);
+  await press('vars');
+  await page.getByRole('button', { name: 'M+', exact: true }).click();
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'M+', exact: true }).click();
+  await page.waitForTimeout(300);
+  check('M+ zweimal', (await saved(page)).vars.M?.latex, '20');
+  await page.keyboard.press('Escape');
+  // Angefangene Formel überlebt den Sprachwechsel
+  await area('graph');
+  await page.locator('math-field').first().evaluate((f) => { f.value = ''; f.focus(); });
+  await page.keyboard.type('1.5x');
+  await page.keyboard.press('Control+,');
+  await page.getByRole('button', { name: 'Deutsch' }).click();
+  check('Sprache wechselt sofort', await page.locator('.sheet .bar b').innerText(), 'Einstellungen');
+  check('Dezimalzeichen wechselt mit', (await saved(page)).format.decimal, ',');
+  await page.getByRole('button', { name: 'Fix', exact: true }).click();
+  await page.keyboard.press('Escape');
+  check('Formel zeigt jetzt ein Komma', await value(page), (v) => v.startsWith('1{,}5'));
+  check('Funktion bleibt lesbar', await page.locator('.fn .warn').count(), 0);
+  await area('calc');
+  check('Fix 2 im Verlauf', await page.locator('.entry').nth(1).innerText(), (v) => v.includes('1,50'));
+  // Sicherung hin und zurück
+  await page.keyboard.press('Control+,');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Speichern', exact: true }).click()]);
+  const path = await file.path();
+  await page.getByRole('button', { name: 'Zurücksetzen', exact: true }).click();
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Fortfahren' }).click()]);
+  await page.waitForTimeout(500);
+  check('Zurücksetzen leert alles', (await saved(page)).entries.length, 0);
+  await page.keyboard.press('Control+,');
+  await page.locator('input[type=file]').setInputFiles(path);
+  await Promise.all([page.waitForEvent('load'), page.locator('.danger').click()]);
+  await page.waitForTimeout(500);
+  check('Sicherung bringt alles zurück', [(await saved(page)).entries.length, (await saved(page)).vars.M?.latex, (await saved(page)).lang], [3, '20', 'de']);
+  check('System keine Fehler in der Konsole', errors, []);
+  await browser.close();
+}
+
 async function layout() {
-  for (const [width, height, scale] of [[380, 620, 1], [440, 860, 1.25], [1240, 760, 1.5], [1900, 1000, 1]]) {
-    const { browser, page, press } = await open({ url, width, height, scale, engine: false });
+  for (const [width, height, scale, locale] of [[380, 620, 1, 'de-DE'], [440, 860, 1.25, 'en-US'], [1240, 760, 1.5, 'de-DE'], [1900, 1000, 1, 'en-US']]) {
+    const { browser, page, press } = await open({ url, width, height, scale, locale, engine: false });
     const sizes = () => page.evaluate(() => {
       const r = (s) => document.querySelector(s).getBoundingClientRect();
       const wide = [...document.querySelectorAll('.k .cap, .mode .cap')].filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent);
@@ -169,6 +288,6 @@ async function layout() {
   }
 }
 
-await Promise.all([typed, clicked, areas, layout].filter((f) => !only || f.name === only).map((f) => f().catch((e) => { failed++; console.log(`ABBRUCH ${f.name}: ${String(e).split('\n').slice(0, 3).join(' ')}`); })));
+await Promise.all([typed, clicked, areas, fresh, early, system, layout].filter((f) => !only || f.name === only).map((f) => f().catch((e) => { failed++; console.log(`ABBRUCH ${f.name}: ${String(e).split('\n').slice(0, 3).join(' ')}`); })));
 console.log(failed ? `${failed} Fehler` : 'Alles in Ordnung');
 process.exit(failed ? 1 : 0);

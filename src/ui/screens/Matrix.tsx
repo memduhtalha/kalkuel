@@ -2,6 +2,8 @@ import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import type { Failed, MatrixFacts } from '../../engine/client';
 import { engine, engineState, matrix } from '../state';
+import { numberFormat } from '../../core/format';
+import { message, t } from '../../i18n';
 import { onCommand } from '../target';
 import { Tex } from '../Tex';
 
@@ -43,8 +45,8 @@ export function Matrix() {
   const f = facts.value;
   const size = (label: string, n: number, set: (n: number) => void) => (
     <span class="size">{label}
-      <button aria-label={`${label} weniger`} onClick={() => set(n - 1)} disabled={n === 1}>−</button><b>{n}</b>
-      <button aria-label={`${label} mehr`} onClick={() => set(n + 1)} disabled={n === 5}>+</button>
+      <button aria-label={t('{label} weniger', { label })} onClick={() => set(n - 1)} disabled={n === 1}>−</button><b>{n}</b>
+      <button aria-label={t('{label} mehr', { label })} onClick={() => set(n + 1)} disabled={n === 5}>+</button>
     </span>
   );
   return (
@@ -52,23 +54,23 @@ export function Matrix() {
       <div class="edit">
         <div class="grid" style={{ gridTemplateColumns: `repeat(${cols},1fr)` }}>
           {m.map((row, r) => row.map((v, c) => (
-            <input key={`${r},${c}`} type="text" data-only="number" data-at={`${r},${c}`} data-decimal="," value={v} aria-label={`Zeile ${r + 1}, Spalte ${c + 1}`} spellcheck={false}
+            <input key={`${r},${c}`} type="text" data-only="number" data-at={`${r},${c}`} data-decimal="," value={numberFormat.value.decimal === '.' ? v.replace(',', '.') : v.replace('.', ',')} aria-label={t('Zeile {r}, Spalte {c}', { r: r + 1, c: c + 1 })} spellcheck={false}
               onFocus={(e) => e.currentTarget.select()}
               onInput={(e) => (matrix.value = { rows, cols, cells: cells.map((q, i) => (i === r ? q.map((w, j) => (j === c ? e.currentTarget.value : w)) : q)) })} />
           )))}
         </div>
-        <div class="sizes">{size('Zeilen', rows, (n) => (matrix.value = { rows: n, cols, cells }))}{size('Spalten', cols, (n) => (matrix.value = { rows, cols: n, cells }))}</div>
+        <div class="sizes">{size(t('Zeilen'), rows, (n) => (matrix.value = { rows: n, cols, cells }))}{size(t('Spalten'), cols, (n) => (matrix.value = { rows, cols: n, cells }))}</div>
       </div>
       <div class="facts">
-        {!f && <p class="empty">{engineState.value === 'ready' ? '' : 'Der exakte Rechenkern lädt …'}</p>}
-        {f && !f.ok && <p class="error" role="status">{f.error.message}</p>}
+        {!f && <p class="empty">{engineState.value === 'ready' ? '' : t('Der exakte Rechenkern lädt …')}</p>}
+        {f && !f.ok && <p class="error" role="status">{message(f.error)}</p>}
         {f?.ok && (
           <dl>
-            {f.det !== null && <><dt>Determinante</dt><dd><span role="status"><Tex>{f.det}</Tex></span></dd></>}
-            {f.det !== null && <><dt>Inverse</dt><dd>{f.inverse ? <Grid rows={f.inverse} /> : 'gibt es nicht, die Determinante ist 0'}</dd></>}
-            <dt>Rang</dt><dd>{f.rank}</dd>
-            {f.eigen && <><dt>Eigenwerte</dt><dd>{f.eigen.map((e) => <Tex key={e}>{e}</Tex>)}</dd></>}
-            <dt>Transponiert</dt><dd><Grid rows={f.transposed} /></dd>
+            {f.det !== null && <><dt>{t('Determinante')}</dt><dd><span role="status"><Tex>{f.det}</Tex></span></dd></>}
+            {f.det !== null && <><dt>{t('Inverse')}</dt><dd>{f.inverse ? <Grid rows={f.inverse} /> : t('gibt es nicht, die Determinante ist 0')}</dd></>}
+            <dt>{t('Rang')}</dt><dd>{f.rank}</dd>
+            {f.eigen && <><dt>{t('Eigenwerte')}</dt><dd>{f.eigen.map((e) => <Tex key={e}>{e}</Tex>)}</dd></>}
+            <dt>{t('Transponiert')}</dt><dd><Grid rows={f.transposed} /></dd>
           </dl>
         )}
       </div>

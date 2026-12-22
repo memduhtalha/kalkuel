@@ -1,0 +1,33 @@
+.stats{container-type:inline-size}
+.stats .tabs,.stats .tools-row,.stats .models{padding:.3em .5em 0;flex-wrap:wrap}.stats .models{gap:.3em}.stats .models .chip{padding:.28em .6em}
+.stats .tools-row{padding-bottom:.35em;gap:.3em;border-bottom:var(--px) solid var(--line)}.stats .tools-row .chip{padding:.28em .6em}.stats .tools-row .chip:first-child::before,.stats .tools-row .chip:nth-child(2)::before{content:"+ "}.stats .tools-row .chip[aria-pressed=true]::before{content:"✓ "}
+.stats .chip:hover:enabled:not([aria-pressed=true]){background:var(--tint)}
+.data{flex:1;min-height:0;display:flex}
+.cells{display:flex;flex-direction:column;flex:none;width:calc(3.8em + var(--cols)*4.3em);max-width:66%}
+.cell-head,.cell-row{display:grid;grid-template-columns:1.7em repeat(var(--cols),minmax(0,1fr)) 1.6em;gap:.2em;align-items:center;padding:0 .2em}
+.cell-head{padding-top:.2em;text-align:center;scrollbar-gutter:stable}.cell-row{height:2em}
+.cells .list{scrollbar-gutter:stable}.cell-head{overflow:hidden;scrollbar-width:thin}
+.cell-row small{color:var(--soft);text-align:right;padding-right:.2em;font-size:.78em}.cells input{width:100%;text-align:right;padding:.2em .35em;font-variant-numeric:tabular-nums}
+.cells .icon{width:1.6em;height:1.6em}.cells .icon svg{width:1.05em;height:1.05em}
+.stats .facts{border-left:var(--px) solid var(--line);flex:1;min-width:0}.stats .facts .empty{margin:0;padding:.7em .8em}
+.stats dl{padding:.35em .7em;grid-template-columns:auto minmax(min-content,1fr);gap:.18em .7em;font-variant-numeric:tabular-nums}.stats dd{text-align:right;margin:0;padding:0;overflow:visible}
+.stats .group{grid-column:1/-1;color:var(--ink);font-weight:600;margin-top:.45em;border-top:var(--px) solid var(--line);padding-top:.35em}.stats .group small{font-weight:400;color:var(--soft)}
+.stats .note{padding:.3em .7em;line-height:1.4}.stats .error{margin:0;padding:.35em .7em;line-height:1.35}.stats .pick{padding:.35em .6em 0}
+.link{color:var(--mark);text-decoration:underline;text-underline-offset:.15em;margin-left:.4em;border-radius:.2em}
+.chart{margin:.3em .3em 0;min-width:0;overflow:hidden}.chart svg{width:auto;height:auto;stroke-width:1.5}.chart text{font:11px var(--ui);fill:var(--soft);stroke:none}.chart figcaption{color:var(--soft);font-size:.86em;padding:.1em .4em;line-height:1.35}
+.chart .axis{stroke:#5d6d69;stroke-width:1}.chart .gridline{stroke:#d9e1dd;stroke-width:1}.chart .bin{fill:#c5e0d8;stroke:var(--mark);stroke-width:1}.chart .bin.in{fill:var(--mark)}
+.chart .ink{stroke:var(--ink)}.chart .strong{stroke-width:3;stroke-linecap:butt}.chart .box{fill:#fff;stroke:var(--ink)}.chart .curve{stroke:var(--mark);stroke-width:2}.chart .dot{fill:var(--ink);stroke:#fff;stroke-width:1}
+.chart .mark{fill:#c93f23;stroke:#fff}.chart .area{fill:#c5e0d8;stroke:none}.chart .limit{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:4 3}.chart .name{fill:var(--ink);font-weight:600}
+.equation{padding:.45em .7em .2em;overflow-x:auto;scrollbar-width:thin;white-space:nowrap}.equation .error{padding:0;white-space:normal}
+.forecast{display:flex;flex-wrap:wrap;align-items:center;gap:.4em .7em;padding:.25em .7em}.forecast label{display:flex;align-items:center;gap:.4em;white-space:nowrap}.forecast input{width:5em}.forecast output{font-weight:600;user-select:text}
+.quantile{border-top:var(--px) solid var(--line);margin-top:.2em;padding-top:.4em}
+.inputs{display:grid;grid-template-columns:1fr 1fr;gap:.6em;padding:.35em .7em 0}.inputs label{display:grid;gap:.1em;min-width:0}.inputs span{color:var(--soft);font-size:.86em}.inputs input{width:100%}
+.stats sup{font-size:.75em;line-height:0}
+/* Schmal: Name über dem Wert, solange die Daten daneben stehen */
+@container (max-width:539px){.facts .split dl{grid-template-columns:minmax(0,1fr)}.facts .split dt:not(.group){font-size:.88em;margin-top:.15em}.facts .split dd{text-align:left;font-weight:600}}
+@container (min-width:540px){
+  .stats .fit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start}
+  /* Breit: Diagramm zuerst, darunter die Zahlen */
+  .facts .split{display:flex;flex-direction:column}.facts .chart{order:-1}
+  .cells{width:calc(3.8em + var(--cols)*5.6em)}
+}

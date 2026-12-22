@@ -1,10 +1,11 @@
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import type { CalcError, Expr } from '../../core/ast';
-import { evalFast } from '../../core/fast';
-import { approxLatex, type Approx } from '../../core/format';
-import { parse } from '../../core/parse';
+import { type Angle, type Env, evalFast } from '../../core/fast';
+import { approxLatex, type Approx, localLatex, NORMAL } from '../../core/format';
+import { canonical, parse } from '../../core/parse';
 import type { Answer } from '../../engine/client';
+import { message, t } from '../../i18n';
 import { ICON } from '../keys';
 import { resetTyping } from '../field';
 import { MathInput, readLatex } from '../MathInput';
@@ -24,7 +25,7 @@ export function setDraft(latex: string): void {
   error.value = null;
   const f = getField();
   if (f) {
-    f.setValue(latex, { silenceNotifications: true });
+    f.setValue(localLatex(latex), { silenceNotifications: true });
     f.executeCommand('moveToMathfieldEnd');
     f.focus();
   }
@@ -49,11 +50,26 @@ const fast = (e: Expr): Approx | null => {
   return Number.isFinite(v) ? [String(v), '0'] : null;
 };
 
+/** Was vor dem exakten Kern fertig sein musste, mit allem, was damals galt. */
+let rough: { id: number; expr: Expr; env: Env; angle: Angle }[] = [];
+effect(() => { if (engineState.value === 'ready') void refine(); });
+/** Ersetzt frühe Näherungen im Verlauf durch das exakte Ergebnis. */
+async function refine(): Promise<void> {
+  const todo = rough;
+  rough = [];
+  for (const r of todo) {
+    const a = await engine.run<Answer>({ kind: 'calculate', expr: r.expr, env: r.env, angle: r.angle }, 8000);
+    if (!a.ok) continue;
+    if (entries.value.at(-1)?.id === r.id) ans.value = toExpr(a, r.expr);
+    entries.value = entries.value.map((e) => (e.id === r.id ? { ...e, latex: a.latex, approx: a.approx, plusC: a.plusC, notes: a.notes } : e));
+  }
+}
+
 export async function calculate(decimal = false): Promise<void> {
   if (busy.value) return;
   // MathLive verarbeitet Tastendrücke leicht verzögert; ein sofort folgendes Enter muss das letzte Zeichen noch sehen.
   await settled();
-  const input = getField()?.value ?? draft.value;
+  const input = canonical(getField()?.value ?? draft.value);
   const r = parse(readLatex(input));
   if (!r.ok) {
     if (r.error.kind !== 'empty') error.value = r.error;
@@ -65,6 +81,8 @@ export async function calculate(decimal = false): Promise<void> {
   const mode = angle.value;
   let a: Answer | { ok: false; error: CalcError };
   const quick = fast(inner);
+  const early = engineState.value === 'loading' && !!quick;
+  const before = env.value;
   if (engineState.value !== 'ready' && quick) a = { ok: true, latex: null, approx: quick, plusC: false, notes: ['Näherung, der exakte Kern lädt noch'] };
   else a = await engine.run<Answer>({ kind: 'calculate', expr: inner, env: env.value, angle: mode }, 30_000);
   busy.value = false;
@@ -78,30 +96,47 @@ export async function calculate(decimal = false): Promise<void> {
   }
   const value = toExpr(a, inner);
   if (expr.t === 'store') {
-    vars.value = { ...vars.value, [expr.to]: { latex: a.latex ?? approxLatex(a.approx!), expr: value } };
-    say(`In ${expr.to} gespeichert`);
+    vars.value = { ...vars.value, [expr.to]: { latex: a.latex ?? approxLatex(a.approx!, NORMAL), expr: value } };
+    say(t('In {n} gespeichert', { n: expr.to }));
   }
   ans.value = value;
-  const entry: Entry = { id: Date.now(), input, angle: mode, latex: a.latex, approx: a.approx, plusC: a.plusC, notes: a.notes, decimal };
+  const id = Date.now();
+  if (early) rough.push({ id, expr: inner, env: before, angle: mode });
+  const entry: Entry = { id, input, angle: mode, latex: a.latex, approx: a.approx, plusC: a.plusC, notes: a.notes, decimal };
   entries.value = [...entries.value, entry];
   recall = -1;
   preview.value = null;
   if (draft.value === input) setDraft('');
 }
 
-export function copy(e: Entry | undefined, form: 'latex' | 'text' = 'latex'): void {
-  if (!e) return say('Es gibt noch kein Ergebnis');
-  const text = form === 'text' || !e.latex ? plainText(e) : e.latex + (e.plusC ? '+C' : '');
-  void navigator.clipboard.writeText(text).then(() => say(`Kopiert: ${text.length > 34 ? `${text.slice(0, 32)}…` : text}`), () => say('Kopieren ging nicht'));
+/** M+ und M−: letztes Ergebnis zum Speicher M dazuzählen oder abziehen. */
+export async function memory(sign: 1 | -1): Promise<void> {
+  if (!ans.value) return say(t('Es gibt noch kein Ergebnis'));
+  if (busy.value) return;
+  const last: Expr = sign > 0 ? ans.value : { t: 'neg', x: ans.value };
+  const expr: Expr = { t: 'add', a: [vars.value.M?.expr ?? { t: 'num', v: '0' }, last] };
+  busy.value = true;
+  const a = await engine.run<Answer>({ kind: 'calculate', expr, env: env.value, angle: angle.value }, 30_000);
+  busy.value = false;
+  if (!a.ok) return say(message(a.error));
+  vars.value = { ...vars.value, M: { latex: a.latex ?? approxLatex(a.approx!, NORMAL), expr: toExpr(a, expr) } };
+  say(t('In {n} gespeichert', { n: 'M' }));
 }
 
-export const useResult = (e: Entry) => insertLatex(e.id === entries.value.at(-1)?.id && (e.latex?.length ?? 99) > 14 ? '\\mathrm{Ans}' : e.latex ?? (e.approx ? approxLatex(e.approx) : ''));
+export function copy(e: Entry | undefined, form: 'latex' | 'text' = 'latex'): void {
+  if (!e) return say(t('Es gibt noch kein Ergebnis'));
+  const text = form === 'text' || !e.latex ? plainText(e) : localLatex(e.latex) + (e.plusC ? '+C' : '');
+  void navigator.clipboard.writeText(text).then(() => say(t('Kopiert: {text}', { text: text.length > 34 ? `${text.slice(0, 32)}…` : text })), () => say(t('Kopieren ging nicht')));
+}
+
+export const useResult = (e: Entry) => insertLatex(e.id === entries.value.at(-1)?.id && (e.latex?.length ?? 99) > 14 ? '\\mathrm{Ans}' : e.latex ?? (e.approx ? approxLatex(e.approx, NORMAL) : ''));
 function insertLatex(latex: string): void {
   const f = getField();
   if (!f || !latex) return;
   f.focus();
   const wrap = f.value !== '' && /[+-]/.test(latex.slice(1));
-  f.insert(wrap ? `\\left(${latex}\\right)` : latex, { format: 'latex', selectionMode: 'after' });
+  const shown = localLatex(latex);
+  f.insert(wrap ? `\\left(${shown}\\right)` : shown, { format: 'latex', selectionMode: 'after' });
 }
 
 /** ↑ holt nur dann eine alte Rechnung, wenn nichts Neues im Feld steht. */
@@ -123,7 +158,7 @@ function Letters({ input }: { input: string }) {
   const letters = store ? [...'ABCDFGHMNTXYZ'] : /\\(sum|prod)_/.test(input) ? ['k', 'n'] : [];
   if (!letters.length) return null;
   return (
-    <div class="letters">{store ? 'Speichern in' : 'Einfügen'}
+    <div class="letters">{store ? t('Speichern in') : t('Buchstabe')}
       {letters.map((l) => <button key={l} onPointerDown={(e) => e.preventDefault()} onClick={() => { getField()?.insert(l, { selectionMode: 'after' }); if (store) void calculate(); }}>{l}</button>)}
     </div>
   );
@@ -202,27 +237,27 @@ export function Calculate() {
   return (
     <div class="view calc">
       <div class="list" ref={list}>
-        {count === 0 && <p class="empty">Tippe eine Rechnung, zum Beispiel 3/8 + 5/12.<br />Das Ergebnis siehst du schon beim Tippen.</p>}
+        {count === 0 && <p class="empty">{t('Tippe eine Rechnung, zum Beispiel 3/8 + 5/12.')}<br />{t('Das Ergebnis siehst du schon beim Tippen.')}</p>}
         {entries.value.slice(-60).map((e) => (
           <div class="entry" key={e.id}>
-            <button class="q" title="Rechnung übernehmen" onClick={() => setDraft(e.input)}><Tex>{e.input}</Tex></button>
+            <button class="q" title={t('Rechnung übernehmen')} onClick={() => setDraft(e.input)}><Tex>{e.input}</Tex></button>
             <div class="a">
               <span class="tools">
-                <button title="LaTeX kopieren" aria-label="LaTeX kopieren" onClick={() => copy(e)} dangerouslySetInnerHTML={{ __html: ICON.copy }} />
-                <button title="Als Zahl kopieren" onClick={() => copy(e, 'text')}>123</button>
+                <button title={t('LaTeX kopieren')} aria-label={t('LaTeX kopieren')} onClick={() => copy(e)} dangerouslySetInnerHTML={{ __html: ICON.copy }} />
+                <button title={t('Als Zahl kopieren')} onClick={() => copy(e, 'text')}>123</button>
               </span>
-              <button class="r" title="Ergebnis einsetzen" onClick={() => useResult(e)}><Result value={e} decimal={e.decimal} /></button>
+              <button class="r" title={t('Ergebnis einsetzen')} onClick={() => useResult(e)}><Result value={e} decimal={e.decimal} /></button>
             </div>
-            {e.notes.length > 0 && <small>{e.notes.join(' · ')}</small>}
+            {e.notes.length > 0 && <small>{e.notes.map((n) => t(n)).join(' · ')}</small>}
           </div>
         ))}
       </div>
       <div class="live">
-        <MathInput value={draft.value} label="Rechnung" hint="Rechnung eingeben" focus onUp={() => void backUp()}
+        <MathInput value={draft.value} label={t('Rechnung')} hint={t('Rechnung eingeben')} focus onUp={() => void backUp()}
           onInput={(v) => { draft.value = v; error.value = null; recall = -1; }} />
         <Letters input={draft.value} />
         <div class={error.value ? 'a error' : 'a'} role="status">
-          {error.value ? error.value.message : busy.value ? <><i class="spin" />Kalkül rechnet, AC bricht ab</> : preview.value && <Result value={preview.value} decimal={false} />}
+          {error.value ? message(error.value) : busy.value ? <><i class="spin" />{t('Kalkül rechnet, AC bricht ab')}</> : preview.value && <Result value={preview.value} decimal={false} />}
         </div>
       </div>
     </div>

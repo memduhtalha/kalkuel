@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { evalFast } from '../../core/fast';
-import { approxText } from '../../core/format';
+import { approxText, numberFormat } from '../../core/format';
+import { t } from '../../i18n';
 import { parse } from '../../core/parse';
 import { type Camera, curve, gridStep, HOME, pan, type Point, readWheel, type Size, specialPoints, toPixel, toWorld, zoomAt } from '../camera';
 import { ICON } from '../keys';
@@ -15,7 +16,7 @@ const FONT = '"Segoe UI Variable Text","Segoe UI",sans-serif';
 
 let camera: Camera | null = null;
 let redraw = () => {};
-const round = (v: number, digits = 6) => approxText([Number(v.toPrecision(digits)).toString(), '0']);
+const round = (v: number, digits = 6) => approxText([Number(v.toPrecision(digits)).toString(), '0'], { ...numberFormat.value, mode: 'norm' });
 
 /** Achsenzahl; sehr große und kleine als Zehnerpotenz mit echter Hochzahl. */
 function tick(v: number): string {
@@ -40,7 +41,7 @@ function compile(latex: string): F | string | null {
     return evalFast(r.value, e, a, free);
   };
   const values = Array.from({ length: 41 }, (_, i) => f(-10.013 + i * 0.5));
-  return values.some(Number.isFinite) || [0.001, 25.3, 1000.7].some((x) => Number.isFinite(f(x))) ? f : 'Das lässt sich hier nicht zeichnen. Nutze x als Variable.';
+  return values.some(Number.isFinite) || [0.001, 25.3, 1000.7].some((x) => Number.isFinite(f(x))) ? f : t('Das lässt sich hier nicht zeichnen. Nutze x als Variable.');
 }
 
 export function Graph() {
@@ -240,7 +241,7 @@ export function Graph() {
       c.removeEventListener('pointercancel', up); c.removeEventListener('pointerleave', leave); c.removeEventListener('dblclick', dbl);
       c.removeEventListener('wheel', wheel);
     };
-  }, [functions.value, env.value, angle.value]);
+  }, [functions.value, env.value, angle.value, numberFormat.value]);
 
   const zoom = (factor: number) => {
     const s = { w: canvas.current!.clientWidth, h: canvas.current!.clientHeight };
@@ -262,22 +263,22 @@ export function Graph() {
   return (
     <div class="view graph">
       <div class="plot">
-        <canvas ref={canvas} aria-label="Graph: ziehen verschiebt, Mausrad zoomt" />
+        <canvas ref={canvas} aria-label={t('Graph: ziehen verschiebt, Mausrad zoomt')} />
         <div class="zoom">
-          {functions.value.length < 4 && <button class="add" title="Weitere Funktion zeichnen" onClick={() => (functions.value = [...functions.value, ''])}>+ f(x)</button>}
-          <button title="Vergrößern" onClick={() => zoom(1 / 1.5)}>+</button>
-          <button title="Verkleinern" onClick={() => zoom(1.5)}>−</button>
-          <button title="Ausschnitt zurücksetzen" onClick={() => zoom(0)}>1:1</button>
+          {functions.value.length < 4 && <button class="add" title={t('Weitere Funktion zeichnen')} onClick={() => (functions.value = [...functions.value, ''])}>+ f(x)</button>}
+          <button title={t('Vergrößern')} onClick={() => zoom(1 / 1.5)}>+</button>
+          <button title={t('Verkleinern')} onClick={() => zoom(1.5)}>−</button>
+          <button title={t('Ausschnitt zurücksetzen')} onClick={() => zoom(0)}>1:1</button>
         </div>
       </div>
       <div class="fns">
         {functions.value.map((f, i) => (
           <div class="fn" key={i} style={{ '--fn': COLORS[i] }} title={typeof compiled[i] === 'string' ? compiled[i] : undefined}>
             <b>{LETTERS[i]}(x) =</b>
-            <MathInput value={f} label={`Funktion ${LETTERS[i]}`} hint="Term mit x" focus={i === 0} onInput={(v) => set(i, v)} />
+            <MathInput value={f} label={t('Funktion {n}', { n: LETTERS[i]! })} hint={t('Term mit x')} focus={i === 0} onInput={(v) => set(i, v)} />
             {typeof compiled[i] === 'string' && <span class="warn" role="status">{compiled[i]}</span>}
             {functions.value.length > 1 && (
-              <button title="Funktion entfernen" aria-label={`Funktion ${LETTERS[i]} entfernen`} onClick={() => (functions.value = functions.value.filter((_, k) => k !== i))}
+              <button title={t('Funktion entfernen')} aria-label={t('Funktion {n} entfernen', { n: LETTERS[i]! })} onClick={() => (functions.value = functions.value.filter((_, k) => k !== i))}
                 dangerouslySetInnerHTML={{ __html: ICON.close }} />
             )}
           </div>

@@ -14,6 +14,10 @@ export const EN: Record<string, string> = Object.assign({}, ...Object.values(fil
 export const systemLang = (): Lang => (globalThis.navigator?.language?.toLowerCase().startsWith('de') ? 'de' : 'en');
 export const lang = signal<Lang>(systemLang());
 
+/** Meldung mit eingesetzten Werten. Auch die Werte können übersetzbar sein, zum Beispiel Funktionsnamen. */
+export const message = (m: { message: string; args?: Record<string, string> }): string =>
+  t(m.message, Object.fromEntries(Object.entries(m.args ?? {}).map(([k, v]) => [k, t(v)])));
+
 export function t(de: string, args: Record<string, string | number> = {}): string {
   const text = lang.value === 'en' ? (EN[de] ?? de) : de;
   return text.replace(/\{(\w+)\}/g, (all, name: string) => (name in args ? String(args[name]) : all));

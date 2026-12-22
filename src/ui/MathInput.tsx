@@ -3,12 +3,14 @@ import 'mathlive/fonts.css';
 import 'mathlive/static.css';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { focusNow, pickPlaceholder, resetTyping, toIntegrand } from './field';
+import { localLatex, numberFormat } from '../core/format';
+import { canonical } from '../core/parse';
+import { lang } from '../i18n';
+import { sheet } from './state';
 import { getField, setField } from './target';
 
 MathfieldElement.fontsDirectory = null;
 MathfieldElement.soundsDirectory = null;
-MathfieldElement.decimalSeparator = ',';
-MathfieldElement.locale = 'de';
 
 const NAMES = ['ggT', 'kgV', 'mod', 'nCr', 'nPr', 'runden', 'ganz', 'vereinfachen', 'ausmult', 'faktor', 'Re', 'Im', 'Arg', 'konj',
   'arsinh', 'arcosh', 'artanh', 'abrunden', 'aufrunden', 'sgn', 'min', 'max', 'zufall', 'istprim',
@@ -18,6 +20,7 @@ const NAMES = ['ggT', 'kgV', 'mod', 'nCr', 'nPr', 'runden', 'ganz', 'vereinfache
 export const readLatex = (raw: string): string =>
   raw.replace(/\\int_\{?\\placeholder\{\}\}?\^\{?\\placeholder\{\}\}?/g, '\\int ').replace(/\\int\^\{?\\placeholder\{\}\}?_\{?\\placeholder\{\}\}?/g, '\\int ');
 
+/** `value` und `onInput` nutzen die Speicherform (siehe `canonical`), das Feld zeigt das eingestellte Dezimalzeichen. */
 interface Props {
   value: string;
   label: string;
@@ -34,6 +37,10 @@ export function MathInput({ value, label, hint, focus, onInput, onUp }: Props) {
   live.current = { onInput, onUp };
   /** Was das Feld zuletzt selbst gemeldet hat. */
   const reported = useRef(value);
+  const { decimal } = numberFormat.value;
+  const shownWith = useRef(decimal);
+  MathfieldElement.decimalSeparator = decimal;
+  MathfieldElement.locale = lang.value;
 
   useEffect(() => {
     const f = new MathfieldElement();
@@ -44,7 +51,6 @@ export function MathInput({ value, label, hint, focus, onInput, onUp }: Props) {
     f.popoverPolicy = 'off';
     f.environmentPopoverPolicy = 'off';
     f.placeholderSymbol = '▢';
-    f.ariaLabel = label;
     host.current!.append(f);
     f.menuItems = [];
     f.inlineShortcuts = {
@@ -54,15 +60,15 @@ export function MathInput({ value, label, hint, focus, onInput, onUp }: Props) {
       abs: '\\left|#?\\right|', betrag: '\\left|#?\\right|', asin: '\\arcsin', acos: '\\arccos', atan: '\\arctan', int: '\\int_{#?}^{#?}#?\\,\\mathrm{d}x',
       log: '\\log', lg: '\\log', sum: '\\sum_{k=#?}^{#?}(#?)', prod: '\\prod_{k=#?}^{#?}(#?)', lim: '\\lim_{x\\to #?}(#?)',
     };
-    f.value = value;
+    f.value = localLatex(value);
     let integrals = 0;
     f.addEventListener('input', () => {
       const count = f.value.split('\\int_{\\placeholder{}}^{\\placeholder{}}\\placeholder{}').length;
       if (count > integrals && integrals > 0) toIntegrand(f);
       integrals = count;
       if (!f.value) resetTyping();
-      reported.current = f.value;
-      live.current.onInput(f.value);
+      reported.current = canonical(f.value);
+      live.current.onInput(reported.current);
     });
     integrals = 1;
     f.addEventListener('click', (e) => { resetTyping(); pickPlaceholder(f, e.clientX, e.clientY); }, true);
@@ -75,20 +81,25 @@ export function MathInput({ value, label, hint, focus, onInput, onUp }: Props) {
     });
     field.current = f;
     if (focus || !getField()) setField(f);
-    if (focus) requestAnimationFrame(() => focusNow(f));
+    // Liegt ein Blatt darüber, zum Beispiel die Begrüßung, behält es den Fokus.
+    if (focus) requestAnimationFrame(() => { if (!sheet.value) focusNow(f); });
     return () => {
       f.remove();
       setField(null);
     };
   }, []);
 
+  useEffect(() => { field.current!.ariaLabel = label; }, [label]);
+
   // Nur Werte von außen kommen ins Feld. Was es selbst gemeldet hat, nie: beim schnellen Tippen ist es schon weiter.
   useLayoutEffect(() => {
     const f = field.current;
-    if (!f || value === reported.current) return;
+    if (!f || (value === reported.current && decimal === shownWith.current)) return;
     reported.current = value;
-    if (f.value !== value) f.setValue(value, { silenceNotifications: true });
-  }, [value]);
+    shownWith.current = decimal;
+    const shown = localLatex(value);
+    if (f.value !== shown) f.setValue(shown, { silenceNotifications: true });
+  }, [value, decimal]);
 
   return (
     <div class="math-input" ref={host}>

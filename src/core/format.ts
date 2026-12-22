@@ -87,6 +87,6 @@ export const approxLatex = (a: Approx, f = numberFormat.value): string =>
     return `${sign}${mantissa.replace(',', '{,}').replaceAll(THIN, '\\,')}${exponent === null ? '' : `\\cdot10^{${exponent}}`}`;
   }).replaceAll('−', '-');
 
-/** LaTeX mit dem eingestellten Dezimalzeichen zeigen, egal womit es gespeichert wurde. */
+/** Gespeichertes LaTeX so zeigen, wie es eingestellt ist: mit Punkt trennt das Komma die Werte, mit Komma das Semikolon. */
 export const localLatex = (latex: string): string =>
-  numberFormat.value.decimal === '.' ? latex.replaceAll('{,}', '.') : latex.replace(/(\d)\.(?=\d)/g, '$1{,}');
+  numberFormat.value.decimal === '.' ? latex.replaceAll('{,}', '.').replace(/(?<!\\);/g, ',') : latex.replace(/(\d)\.(?=\d)/g, '$1{,}');

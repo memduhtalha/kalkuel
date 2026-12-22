@@ -9,6 +9,16 @@ export function focusNow(f: MathfieldElement): void {
   f.shadowRoot?.querySelector<HTMLElement>('[part=keyboard-sink]')?.focus();
 }
 
+/**
+ * Eine Taste, die noch neben dem Feld ankam, dem Feld nachreichen, damit schon der erste Buchstabe für Kürzel wie sin und abs zählt.
+ * true: das Feld hat sie ganz verarbeitet. Sonst schreibt der Browser das Zeichen wie immer selbst hinein.
+ */
+export function relayKey(f: MathfieldElement, e: KeyboardEvent): boolean {
+  const copy = new KeyboardEvent('keydown', { key: e.key, code: e.code, shiftKey: e.shiftKey, cancelable: true });
+  f.shadowRoot?.querySelector('[part=keyboard-sink]')?.dispatchEvent(copy);
+  return copy.defaultPrevented;
+}
+
 /** Positionen der leeren Kästchen. */
 export function placeholders(f: MathfieldElement): number[] {
   if (!f.value.includes('\\placeholder')) return [];

@@ -1,0 +1,31 @@
+export default {
+  // Funktionsnamen
+  'ggT': 'gcd', 'kgV': 'lcm', 'runden': 'round', 'ganz': 'trunc', 'abrunden': 'floor', 'aufrunden': 'ceil', 'zufall': 'random', 'istprim': 'isprime',
+  'vereinfachen': 'simplify', 'ausmult': 'expand', 'faktor': 'factor', 'konj': 'conj', 'Arg': 'arg',
+  // Tasten
+  'Zweitbelegung': 'Second function', 'Verlauf': 'History', 'Kopieren': 'Copy', 'Letztes Ergebnis kopieren': 'Copy last result', 'Variablen': 'Variables', 'Sichern': 'Store',
+  'In Variable speichern': 'Store in a variable', 'Rückgängig': 'Undo', 'Vor': 'Redo', 'Wiederholen': 'Redo', 'Suche': 'Find', 'Funktion suchen': 'Find a function', 'Hilfe': 'Help',
+  'Quadrat': 'Square', 'Quadratwurzel': 'Square root', 'Hochzahl': 'Exponent', 'n-te Wurzel': 'nth root', 'Klammern': 'Brackets', 'Betrag': 'Absolute value',
+  'Hoch': 'Up', 'Links': 'Left', 'Rechts': 'Right', 'Runter': 'Down', 'Nächstes Feld': 'Next field',
+  'Umkehrfunktion von sin': 'Inverse of sin', 'Umkehrfunktion von cos': 'Inverse of cos', 'Umkehrfunktion von tan': 'Inverse of tan',
+  'Logarithmus': 'Logarithm', 'Zehnerpotenz': 'Power of ten', 'Natürlicher Logarithmus': 'Natural logarithm', 'e hoch': 'e to the power of', 'Bruch': 'Fraction', 'Gemischte Zahl': 'Mixed number',
+  '½ ⇄ 0,5': '½ ⇄ 0.5', 'Exakt oder dezimal': 'Exact or decimal', 'Rad/Grad': 'Rad/Deg', 'Winkel in Rad oder Grad': 'Angle in radians or degrees', 'Ableitung': 'Derivative', 'Grenzwert': 'Limit',
+  'Integral': 'Integral', 'Summe': 'Sum', 'Fakultät': 'Factorial', 'n über k': 'n choose k', 'Prozent': 'Percent', 'Rest der Division': 'Remainder',
+  'Löschen': 'Backspace', 'Alles löschen': 'Clear all', 'Mal': 'Times', 'Geteilt': 'Divided by', 'Plus': 'Plus', 'Minus': 'Minus', 'Imaginäre Einheit': 'Imaginary unit',
+  'Komma': 'Comma', 'Punkt': 'Point', 'Semikolon': 'Semicolon', 'Mal zehn hoch': 'Times ten to the power of', 'Pi': 'Pi', 'Letztes Ergebnis': 'Last result', 'Eulersche Zahl': 'Euler’s number',
+  'Ausrechnen': 'Calculate', 'Als Dezimalzahl ausrechnen': 'Calculate as a decimal',
+  // Suche
+  'n-te Wurzel, dritte Wurzel': 'nth root, cube root', 'Kreiszahl Pi': 'Pi', 'Prozent, 200+19% rechnet vom Wert davor': 'Percent, 200+19% uses the value before it',
+  'Gradzeichen, gilt in jeder Winkeleinstellung': 'Degree sign, works in every angle setting', 'Sinus': 'Sine', 'Kosinus': 'Cosine', 'Tangens': 'Tangent',
+  'Arkussinus': 'Inverse sine', 'Arkuskosinus': 'Inverse cosine', 'Arkustangens': 'Inverse tangent', 'Logarithmus zur Basis 10': 'Logarithm to base 10',
+  'Term kürzer schreiben': 'Write an expression in a shorter form', 'Klammern ausmultiplizieren': 'Multiply out brackets', 'In Faktoren zerlegen': 'Split into factors',
+  'Integral, Grenzen dürfen leer bleiben': 'Integral, limits can stay empty', 'Zweite Ableitung': 'Second derivative', 'Produkt': 'Product',
+  'Größter gemeinsamer Teiler': 'Greatest common divisor', 'Kleinstes gemeinsames Vielfaches': 'Least common multiple', 'n über k, Kombinationen': 'n choose k, combinations',
+  'Variationen ohne Wiederholung': 'Permutations without repetition', 'Logarithmus zur Basis 2': 'Logarithm to base 2', 'Logarithmus zu eigener Basis': 'Logarithm to any base',
+  'Runden auf n Stellen': 'Round to n decimal places', 'Nachkommastellen abschneiden': 'Cut off the decimal places',
+  'Sinus hyperbolicus': 'Hyperbolic sine', 'Kosinus hyperbolicus': 'Hyperbolic cosine', 'Tangens hyperbolicus': 'Hyperbolic tangent',
+  'Umkehrfunktion von sinh': 'Inverse of sinh', 'Umkehrfunktion von cosh': 'Inverse of cosh', 'Umkehrfunktion von tanh': 'Inverse of tanh', 'Kotangens': 'Cotangent', 'Sekans': 'Secant', 'Kosekans': 'Cosecant',
+  'Nächste kleinere ganze Zahl': 'Next smaller whole number', 'Nächste größere ganze Zahl': 'Next larger whole number', 'Vorzeichen: −1, 0 oder 1': 'Sign: −1, 0 or 1', 'Kleinster Wert': 'Smallest value', 'Größter Wert': 'Largest value',
+  'Ganze Zufallszahl von a bis b': 'Random whole number from a to b', '1, wenn die Zahl eine Primzahl ist, sonst 0': '1 if the number is prime, otherwise 0',
+  'Realteil': 'Real part', 'Imaginärteil': 'Imaginary part', 'Winkel einer komplexen Zahl': 'Angle of a complex number', 'Konjugiert komplexe Zahl': 'Complex conjugate', 'Unendlich': 'Infinity',
+};

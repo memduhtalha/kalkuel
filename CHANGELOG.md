@@ -14,8 +14,15 @@ There is no released version yet.
 - Matrix: determinant, inverse, rank, eigenvalues and transpose
 - Number bases: 8 to 64 bits, with clickable bits
 - Python: small programs with SymPy
-- Menu with all areas
-- Groundwork for several interface languages
+- Table: values of two functions, ready to copy into a spreadsheet
+- Statistics: data lists, regression and distributions
+- Units and physical constants
+- Menu with all areas, short welcome on the first start
+- English and German interface, decimal point or comma, fixed, scientific and engineering notation
+- Percent works like on everyday calculators: 200+19% is 238
+- Memory keys M+, M−, MR and MC in the variables view
+- Key sounds from real recordings in three styles
+- Backup, restore and reset of all stored data
 - Installer settings for Windows, in German and English
 
 [Unreleased]: https://github.com/memduhtalha/kalkuel/commits/main
