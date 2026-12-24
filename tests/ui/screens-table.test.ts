@@ -4,7 +4,7 @@ vi.stubGlobal('Worker', class { postMessage() {} });
 vi.stubGlobal('window', { setTimeout: () => 0 });
 vi.stubGlobal('addEventListener', () => {});
 vi.mock('mathlive', () => ({ MathfieldElement: class {}, convertLatexToMarkup: String }));
-const { fitDigits, rescale, xAt } = await import('../../src/ui/screens/Table');
+const { fitDigits, rescale, xAt, xDigits } = await import('../../src/ui/screens/Table');
 
 test('Zeilen in beide Richtungen ohne Rundungsrauschen', () => {
   expect([-4, -3, 0, 3, 7].map((n) => xAt(-0.3, 0.1, n))).toEqual([-0.7, -0.6, -0.3, 0, 0.4]);
@@ -24,4 +24,10 @@ test('Zahlen werden nur so weit gekürzt, wie die Spalte es verlangt', () => {
   expect(fitDigits(1.23456789e-12, 10)).toBe(1.235e-12);
   expect(fitDigits(0, 5)).toBe(0);
   expect(fitDigits(NaN, 5)).toBeNaN();
+});
+test('benachbarte große x bleiben unterscheidbar', () => {
+  expect([9999999998, 9999999999, 10000000001, -5, 0].map(xDigits)).toEqual(['9999999998', '9999999999', '10000000001', '−5', '0']);
+  expect(xDigits(-1234567890123)).toBe('−1234567890123');
+  expect(xDigits(0.1 + 0.2)).toBe('0,3');
+  expect(xDigits(1e15)).toBe('');
 });

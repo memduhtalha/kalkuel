@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect } from 'preact/hooks';
 import type { Failed, MatrixFacts } from '../../engine/client';
 import { message, t } from '../../i18n';
 import { toCalc } from '../act';
+import { Whole } from '../Whole';
 import { Line } from '../kit';
 import { focusStop } from '../nav';
 import { useSoft } from '../soft';
@@ -57,7 +58,8 @@ function take(rows: string[][]): void {
   focusCell(0, 0);
 }
 
-const show = (rows: string[][]) => `\\begin{pmatrix}${rows.map((r) => r.join('&')).join('\\\\')}\\end{pmatrix}`;
+/** Brüche brauchen mehr Abstand, sonst liegen Nenner und Zähler aufeinander. */
+const show = (rows: string[][]) => `\\begin{pmatrix}${rows.map((r) => r.join('&')).join(rows.flat().some((c) => c.includes('\\frac')) ? '\\\\[1ex]' : '\\\\')}\\end{pmatrix}`;
 const SIGN: Record<Op, string> = { mul: 'A\\cdot B=', add: 'A+B=', sub: 'A-B=', solve: 'A^{-1}\\cdot B=', rref: '' };
 const toggle = (o: Op) => () => { op.value = op.value === o ? null : o; out.value = null; sizing.value = false; };
 const swap = (to: 'A' | 'B') => { if (which.value !== to) { which.value = to; facts.value = null; } };
@@ -102,15 +104,15 @@ export function Matrix() {
     calc('solve', 'A⁻¹ · B', t('A hoch −1 mal B')), calc('rref', t('Stufenform'), t('Stufenform von {name}', { name: which.value })),
   ]);
 
-  const value = (name: string, tex: string) => <Line key={name} onClick={() => toCalc(tex)} end={<Tex>{tex}</Tex>}><span>{name}</span></Line>;
-  const grid = (name: string, rows: string[][]) => <Line key={name} onClick={() => take(rows)} end={<Tex>{show(rows)}</Tex>}><span>{name}</span></Line>;
+  const value = (name: string, tex: string) => <Line key={name} onClick={() => toCalc(tex)} end={<Whole><Tex>{tex}</Tex></Whole>}><span>{name}</span></Line>;
+  const grid = (name: string, rows: string[][]) => <Line key={name} onClick={() => take(rows)} end={<Whole><Tex>{show(rows)}</Tex></Whole>}><span>{name}</span></Line>;
   return (
     <div class="view matrix">
       <div class={`edit${sizing.value ? ' sizing' : ''}`}>
         <div class="names">{(['A', 'B'] as const).map((n) => <button type="button" key={n} data-skip tabIndex={-1} aria-pressed={n === which.value} onClick={() => swap(n)}>{n}</button>)}</div>
         <div class={`brackets${m.cols > 3 || m.rows > 3 ? ' many' : ''}`} key={which.value} style={{ gridTemplateColumns: `repeat(${m.cols},minmax(0,1fr))` }}>
           {cut(m).map((row, y) => row.map((v, x) => (
-            <input key={`${which.value}${y},${x}`} type="text" data-only="number" data-at={`${y},${x}`} data-decimal="," value={localize(v)} aria-label={t('Zeile {r}, Spalte {c}', { r: y + 1, c: x + 1 })} spellcheck={false}
+            <input key={`${which.value}${y},${x}`} type="text" data-only="number" data-at={`${y},${x}`} data-decimal="," value={localize(v)} placeholder="0" aria-label={t('Zeile {r}, Spalte {c}', { r: y + 1, c: x + 1 })} spellcheck={false}
               onFocus={(e) => e.currentTarget.select()}
               onInput={(e) => { const text = e.currentTarget.value; current().value = { ...m, cells: m.cells.map((q, i) => (i === y ? q.map((w, j) => (j === x ? text : w)) : q)) }; }} />
           )))}
@@ -119,7 +121,7 @@ export function Matrix() {
       {sizing.value && <p class="size"><span>{t('Zeilen')} <b>{m.rows}</b> ↕</span><span>{t('Spalten')} <b>{m.cols}</b> ↔</span></p>}
       {o ? (
         <div class="rows result" key={o} role="status">
-          {r && (r.ok ? <Line onClick={() => take(r.rows)} end={<span class="main"><Tex>{show(r.rows)}</Tex></span>}>{SIGN[o] ? <Tex>{SIGN[o]}</Tex> : <span>{t('Stufenform')}</span>}</Line> : <p class="error">{message(r.error)}</p>)}
+          {r && (r.ok ? <Line onClick={() => take(r.rows)} end={<Whole><span class="main"><Tex>{show(r.rows)}</Tex></span></Whole>}>{SIGN[o] ? <Tex>{SIGN[o]}</Tex> : <span>{t('Stufenform')}</span>}</Line> : <p class="error">{message(r.error)}</p>)}
         </div>
       ) : (
         <div class="rows">

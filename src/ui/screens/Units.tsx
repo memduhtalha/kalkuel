@@ -106,10 +106,30 @@ const picked = signal(0);
 
 const setValue = (value: string) => { typed.value = null; data.value = { ...data.value, value }; };
 
+/** Alltägliche Paare, wo die Tabelle in units.ts etwas anderes vorschlägt. */
+const EVERYDAY: Record<string, [from: string, to: string]> = {
+  length: ['cm', 'm'], volume: ['ml', 'l'], mass: ['g', 'kg'], speed: ['kmh', 'mps'], force: ['N', 'kN'], data: ['MB', 'GB'], consumption: ['l100', 'kml'], charge: ['mAh', 'Ah'],
+};
+const startOf = (g: Group) => EVERYDAY[g.id] ?? g.start;
+/** Wohin man eine Einheit meist umrechnet, wenn man nach ihr sucht. */
+const PARTNER: Record<string, string> = {
+  km: 'm', m: 'cm', cm: 'm', mm: 'cm', in: 'cm', ft: 'm', yd: 'm', mi: 'km', nmi: 'km', mil: 'mm', ly: 'km', au: 'km', m2: 'cm2', ac: 'm2', in2: 'cm2', ft2: 'm2', mi2: 'km2', m3: 'l', galUS: 'l', galUK: 'l', bbl: 'l', l: 'ml', ml: 'l', kg: 'g', g: 'kg', t: 'kg', lb: 'kg', st: 'kg', oz: 'g', ozt: 'g', ct: 'g',
+  min: 's', d: 'h', wk: 'd', yr: 'd', mph: 'kmh', kn: 'kmh', mps: 'kmh', degF: 'degC', K: 'degC', degR: 'degC', psi: 'bar', atm: 'bar', Pa: 'bar', kWh: 'kJ', J: 'kJ', PS: 'kW', hp: 'kW', W: 'kW', rad: 'deg', gon: 'deg', mpgUS: 'l100', mpgUK: 'l100', TB: 'GB', Mbit: 'MB', Gbit: 'MB',
+};
+/** Aus der Suche: rechnet von dieser Einheit um. */
+export function openUnit(id: string): void {
+  const u = unit(id)!;
+  choose(u, 'from');
+  if (PARTNER[id]) choose(unit(PARTNER[id])!, 'to');
+  land();
+}
+export function openGroup(id: string): void { data.value = { ...data.value, group: id }; land(); }
+function land(): void { picking.value = null; active.value = 'to'; mode.value = 'units'; }
+
 export function current(): { group: Group; from: Unit; to: Unit } {
   const group = GROUPS.find((g) => g.id === data.value.group) ?? GROUPS[0]!;
   const pair = data.value.pairs[group.id];
-  const [from, to] = pair?.every((id) => groupOf(id) === group) ? pair : group.start;
+  const [from, to] = pair?.every((id) => groupOf(id) === group) ? pair : startOf(group);
   return { group, from: unit(from)!, to: unit(to)! };
 }
 
@@ -234,7 +254,7 @@ function Convert() {
   }, 1), []);
   useSoft([
     { label: t('Tauschen'), act: swap }, ...pickKeys(null),
-    { label: t('Einsetzen'), name: t('Ergebnis einsetzen'), act: () => withResult((x) => toCalc(toLatex(roundTo(x, 15)))), off: !r.ok, more: true },
+    { label: t('Ins Rechnen'), name: t('Ergebnis ins Rechnen übernehmen'), act: () => withResult((x) => toCalc(toLatex(roundTo(x, 15)))), off: !r.ok, more: true },
     { label: t('Kopieren'), name: t('Ergebnis kopieren'), act: () => withResult((x) => copyText(near(x))), off: !r.ok, more: true },
     { label: 'Ans', name: t('Letztes Ergebnis umrechnen'), act: takeAns, off: !ans.value, more: true },
   ], 1);

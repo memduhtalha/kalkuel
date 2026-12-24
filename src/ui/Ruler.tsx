@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { approxText, numberFormat } from '../core/format';
 import { niceStep, ticks } from './scale';
-import { screenTheme } from './state';
+import { screenTheme, theme } from './state';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 /**
@@ -11,7 +11,7 @@ const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 export function Ruler({ value, reach }: { value: number | null; reach?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const now = useRef({ x: 0, r: 1.6, on: 0 });
-  const theme = screenTheme.value;
+  const look = screenTheme.value + theme.value;
   const format = numberFormat.value;
   useEffect(() => {
     const c = canvas.current!;
@@ -66,6 +66,6 @@ export function Ruler({ value, reach }: { value: number | null; reach?: number }
     const size = new ResizeObserver(draw);
     size.observe(c);
     return () => { cancelAnimationFrame(frame); size.disconnect(); };
-  }, [value, reach, theme, format]);
+  }, [value, reach, look, format]);
   return <canvas class="ruler" ref={canvas} aria-hidden="true" />;
 }

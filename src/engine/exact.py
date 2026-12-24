@@ -683,6 +683,23 @@ def quantity_answer(q, notes):
     return out
 
 
+HUGE_PART = "Ein Teiler ist zu groß, um ihn weiter zu zerlegen."
+
+
+def prime_factors(n, notes):
+    """360 wird 2³·3²·5. Riesige Reste bleiben stehen, statt den Rechner aufzuhalten."""
+    found = {}
+    for p, k in sp.factorint(abs(n), limit=2**17).items():
+        if sp.isprime(p) or p > 10**36:
+            found[p] = found.get(p, 0) + k
+            if not sp.isprime(p):
+                notes.add(HUGE_PART)
+        else:
+            for q, j in sp.factorint(p).items():
+                found[q] = found.get(q, 0) + j * k
+    return ("-" if n < 0 else "") + " \\cdot ".join(str(p) + (f"^{{{k}}}" if k > 1 else "") for p, k in sorted(found.items()))
+
+
 def calculate(req):
     units = has_unit(req["expr"], req["env"])
     b = (UnitBuilder if units else Builder)(req["env"], req["angle"])
@@ -692,6 +709,10 @@ def calculate(req):
     if "+C" in b.notes and not adds_constant(req["expr"]):
         b.notes = (b.notes - {"+C"}) | {"Integrationskonstante weggelassen"}
     keep = req["expr"]["t"] == "fn" and req["expr"]["n"] in ("ausmult", "faktor", "vereinfachen")
+    if keep and req["expr"]["n"] == "faktor" and r.is_Integer and abs(r) > 1 and not sp.isprime(abs(r)):
+        # Ohne Dezimalwert: „≈ 360“ daneben wäre nur die Eingabe noch einmal.
+        tex = prime_factors(int(r), b.notes)
+        return {**answer(r, b.notes), "latex": tex, "approx": None}
     return answer(r if keep else tidy(r), b.notes)
 
 
@@ -720,8 +741,13 @@ def solve(req):
     eq = left - right
     names = sorted(eq.free_symbols, key=lambda s: (s.name != "x", s.name))
     if not names:
-        raise CalcError("math", "In der Gleichung fehlt eine Unbekannte, zum Beispiel x." if sp.simplify(eq) else
-                        "Die Gleichung stimmt immer.")
+        gone = sorted(left.free_symbols | right.free_symbols, key=lambda s: (s.name != "x", s.name))
+        always = sp.simplify(eq) == 0
+        if not gone and not always:
+            raise CalcError("math", "In der Gleichung fehlt eine Unbekannte, zum Beispiel x.")
+        # x = x + 1: Die Unbekannte fällt weg. Das ist eine Antwort und kein Fehler.
+        return {"ok": True, "variable": gone[0].name if gone else "x", "solutions": [], "conditions": [], "families": [], "set": None,
+                "text": "Die Gleichung stimmt immer." if always else "Keine reelle Lösung."}
     v = names[0]
     out = {"ok": True, "variable": v.name, "solutions": [], "text": "", "conditions": [], "families": [], "set": None}
     if len(names) > 1:

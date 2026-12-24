@@ -1,3 +1,5 @@
+mod update;
+
 use tauri::Manager;
 use tauri_plugin_window_state::StateFlags;
 
@@ -16,6 +18,11 @@ pub fn run() {
                 .with_state_flags(StateFlags::SIZE | StateFlags::POSITION)
                 .build(),
         )
+        .invoke_handler(tauri::generate_handler![update::update_check, update::update_install, update::open_page])
+        .setup(|_| {
+            update::tidy();
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("Das Programmfenster konnte nicht geöffnet werden");
 }

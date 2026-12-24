@@ -1,0 +1,3 @@
+.search{flex:1;min-height:0;display:flex;flex-direction:column}
+.search .line{border:0;cursor:pointer}.search .line .start{color:var(--ink);white-space:nowrap}.search .line .start>span{overflow:hidden;text-overflow:ellipsis}
+.search .line .end{font-size:.88em}

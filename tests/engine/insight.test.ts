@@ -211,3 +211,13 @@ test('alle Texte aus dem Rechenkern sind übersetzt', () => {
   expect(texts.length).toBeGreaterThan(50);
   expect([...new Set(texts)].filter((s) => /\p{L}{2}/u.test(s) && !(s in EN))).toEqual([]);
 });
+test('Mehrere Unbekannte: auflösen statt „Stimmt nicht“', () => {
+  const of = (s: string) => { const r = check(s); return [r.verdict, plain(r.latex)]; };
+  expect(of('y=2x+1')).toEqual(['some', 'y=2x+1']);
+  expect(of('x+y=3')).toEqual(['some', 'y=3-x']);
+  expect(of('a=b')).toEqual(['some', 'a=b']);
+  expect(of('2x+y=y+6')).toEqual(['some', 'x=3']);
+  expect(check('x+y=x+y+1').verdict).toBe('never');
+  expect(check('x^2+y^2=25')).toMatchObject({ verdict: 'false', title: 'Stimmt nicht immer' });
+  expect(check('x^2+1=0').title).toBe('Keine reelle Lösung');
+});

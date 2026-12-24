@@ -4,3 +4,6 @@
 .danger{color:var(--warn)!important}.ask{padding-top:1em}.ask .big-value{font-size:1.4em;margin:0 0 1em;padding:0 .65em}
 .sheet dl{margin:0;padding:.4em .9em;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.5em 1em;align-items:baseline}.sheet dt{color:var(--mark);white-space:nowrap}.sheet dd{margin:0;color:var(--ink);line-height:1.35}
 .sheet .license{padding:.5em .9em;margin:0;font:11px/1.45 var(--mono);white-space:pre-wrap;user-select:text}
+.about-top{display:grid;justify-items:center;gap:.15em;padding:.6em 0 .7em;color:var(--soft)}.about-top svg{width:2.9em;height:2.9em;animation:rise .35s ease-out both}.about-top b{font-size:1.7em;line-height:1.1;color:var(--ink)}.about-top small{min-height:1.3em;font-size:.95em;color:var(--mark)}
+.about-top .load{width:11em;height:.3em;margin-top:.4em;border-radius:1em;background:var(--line);overflow:hidden}.about-top .load i{display:block;height:100%;background:var(--mark);transform-origin:left;transition:scale .2s}
+.fresh{color:var(--mark);font-weight:600}

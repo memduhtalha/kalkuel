@@ -68,7 +68,7 @@ const bit = (label: string, text: string, back = 0, name?: string) => ({ label, 
 
 export function Python() {
   const pre = useRef<HTMLPreElement>(null);
-  useEffect(() => onCommand({ equals: () => void runCode(), decimalEquals: () => void runCode() }), []);
+  useEffect(() => onCommand({ equals: () => void runCode() }), []);
   useEffect(() => { document.querySelector<HTMLTextAreaElement>('.python textarea')?.focus(); }, []);
   useEffect(() => { pre.current!.scrollTop = pre.current!.scrollHeight; }, [out.value, problem.value]);
   const loading = engineState.value === 'loading';

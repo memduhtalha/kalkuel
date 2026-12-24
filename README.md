@@ -47,8 +47,6 @@ npx tauri build --no-bundle
 
 The program is then at `src-tauri/target/release/kalkuel.exe`. The first build downloads Python packages and Rust crates, so it needs an internet connection.
 
-Without `--no-bundle`, the command also creates an installer in `src-tauri/target/release/bundle/nsis`. For this, Tauri downloads the NSIS packaging tool.
-
 ## Development
 
 | Command | Purpose |

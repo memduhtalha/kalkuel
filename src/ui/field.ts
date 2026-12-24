@@ -114,7 +114,8 @@ export function typeKey(f: MathfieldElement, key: string): boolean {
     mixed = digitBefore(f);
     return true;
   }
-  if (mixed && /\d/.test(key)) {
+  // Ein Zähler beginnt nie mit 0: „1 000“ ist tausend.
+  if (mixed && /[1-9]/.test(key)) {
     // „2 1/3“ ist die gemischte Zahl 2⅓ und nicht 21/3.
     mixed = false;
     f.insert('\\!\\frac{#?}{#?}', { format: 'latex', selectionMode: 'placeholder' });
@@ -123,6 +124,18 @@ export function typeKey(f: MathfieldElement, key: string): boolean {
     return true;
   }
   mixed = false;
+  if (/\d/.test(key)) {
+    // 1e5 und 2,5e-3 wie überall in der Technik: aus dem e wird sichtbar ·10^
+    const p = f.position;
+    const sign = f.getValue(p - 1, p) === '-' ? 1 : 0;
+    if (/^(e|E|\\exponentialE|\\mathrm\{e\})$/.test(f.getValue(p - 1 - sign, p - sign).trim()) && p - 2 - sign >= 0 && /^\d$/.test(f.getValue(p - 2 - sign, p - 1 - sign))) {
+      f.selection = { ranges: [[p - 1 - sign, p]], direction: 'forward' };
+      f.insert(`\\cdot10^{${sign ? '-' : ''}#?}`, { format: 'latex', selectionMode: 'placeholder' });
+      f.insert(key, { format: 'latex', selectionMode: 'after' });
+      open.push('pow');
+      return true;
+    }
+  }
   if (key === '/' && numerator >= 0 && f.position >= numerator) {
     numerator = -1;
     open.push('frac');
@@ -130,7 +143,7 @@ export function typeKey(f: MathfieldElement, key: string): boolean {
   }
   if (!/\d/.test(key)) numerator = -1;
   // Ein Minus am Anfang des Kästchens ist ein Vorzeichen: 2^-3.
-  if (/^[-+*/·×:;=]$/.test(key) && !inEmptyBox(f)) {
+  if (/^[-+*/·×:;=<>]$/.test(key) && !inEmptyBox(f)) {
     const fraction = key === '/' && open.at(-1) === 'frac';
     leave(f);
     if (fraction && divideFraction(f)) return true;

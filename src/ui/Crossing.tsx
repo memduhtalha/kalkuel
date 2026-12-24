@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { Expr } from '../core/ast';
 import { evalFast } from '../core/fast';
 import { frameFor } from './frame';
-import { angle, env, screenTheme } from './state';
+import { angle, env, screenTheme, theme } from './state';
 import { short } from './screens/parts';
 
 /** Beide Seiten einer Gleichung als Kurven, die Lösungen als rote Haarlinien an ihren Schnittpunkten. */
@@ -63,6 +63,6 @@ export function Crossing({ sides, name, at }: { sides: [Expr, Expr]; name: strin
     const o = new ResizeObserver(draw);
     o.observe(c);
     return () => o.disconnect();
-  }, [sides, name, at.join(), screenTheme.value]);
+  }, [sides, name, at.join(), screenTheme.value, theme.value]);
   return <canvas class="crossing" ref={canvas} />;
 }

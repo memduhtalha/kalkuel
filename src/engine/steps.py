@@ -2282,6 +2282,8 @@ def equation(req):
     with distribute(False):
         L, R = b.all(req["sides"])
     names = sorted((L - R).free_symbols, key=lambda s: (s.name != "x", s.name))
+    if not names:
+        raise exact.CalcError("math", core["text"])
     v = names[0]
     ways, title = [], None
     for way in WAYS:

@@ -29,8 +29,8 @@ export function Menu() {
     return onCommand({ left: step(-1), right: step(1), up: step(-COLS), down: step(COLS), ok: open, equals: open }, 10);
   }, []);
   useSoft([
-    { label: t('Verlauf'), act: () => (sheet.value = 'history') }, { label: t('Variablen'), act: () => (sheet.value = 'vars') },
-    { label: t('Suche'), act: () => (sheet.value = 'search') }, { label: t('Hilfe'), act: () => (sheet.value = 'help') },
+    { label: t('Verlauf'), act: () => (sheet.value = 'history') }, { label: t('Speicher'), act: () => (sheet.value = 'vars') },
+    null, { label: t('Hilfe'), act: () => (sheet.value = 'help') },
   ], 10);
   return (
     <div class="menu" ref={box} tabIndex={-1} role="listbox" aria-label={t('Alle Bereiche')}>

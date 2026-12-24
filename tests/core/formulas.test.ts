@@ -8,7 +8,7 @@ import { EN } from '../../src/i18n';
 
 /** Von Hand oder mit bekannten Tabellen gerechnet, in der voreingestellten Einheit der ersten Größe. */
 const EXPECTED: Record<string, number[]> = {
-  percent: [30], change: [15], discount: [63.92], vat: [119], tip: [23.1], rule3: [4], interest: [30], compound: [1480.24428492], savings: [15528.2279446], loan: [188.712336442],
+  percent: [30], change: [15], discount: [63.92], vat: [119], tip: [23.1], rule3: [91.2], interest: [30], compound: [1480.24428492], savings: [15528.2279446], loan: [188.712336442],
   fuel: [27.3], fuelcost: [47.775], speed: [100], pace: [55], powercost: [2.1], bmi: [22.8571428571],
   circle: [28.2743338823], circumference: [31.4159265359], sector: [12.5663706144], arc: [4.18879020479], ring: [50.2654824574], ellipse: [47.1238898038], rectangle: [24], perimeter: [20], trianglearea: [20], trapezoid: [16.5],
   polygon: [10.3923048454], cube: [27], cuboid: [60], cuboidsurface: [94], diagonal: [13], cylinder: [282.743338823], cylindersurface: [245.04422698], cone: [37.6991118431], conesurface: [75.3982236862], sphere: [113.097335529], spheresurface: [314.159265359], pyramid: [48], torus: [394.784176044],
@@ -140,6 +140,10 @@ describe('Eingaben und Einheiten', () => {
 describe('Suche', () => {
   const ids = (q: string) => searchFormulas(q, EN).map((x) => x.id);
   test.each([['kreis', 'circle'], ['Pythagoras', 'pythagoras'], ['Zinseszins', 'compound'], ['compound interest', 'compound'], ['ohm', 'ohm'], ['Kugel', 'sphere'], ['pH', 'ph'], ['trinkgeld', 'tip'], ['Mwst', 'vat'], ['hypotenuse', 'pythagoras'], ['mitternachtsformel', 'quadratic']])('%s', (q, id) => expect(ids(q).slice(0, 3)).toContain(id));
+  test('Dreisatz liest sich wie ein Satz: 5 → 12, 38 → ?', () => {
+    expect(f('rule3').quantities.map((q) => q.name)).toEqual(['Neuer Wert', 'Menge', 'Wert dazu', 'Neue Menge']);
+    expect(solve(f('rule3'), 'y2', { x1: 5, y1: 12, x2: 38 })).toEqual({ kind: 'solved', values: [expect.closeTo(91.2, 9)] });
+  });
   test('Name geht vor Suchwort', () => expect(ids('quadratisch')[0]).toBe('quadratic'));
   test('leer zeigt alle', () => expect(ids('').length).toBe(FORMULAS.length));
   test('Unsinn findet nichts', () => expect(ids('qwxyz')).toEqual([]));

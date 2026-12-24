@@ -3,6 +3,7 @@ import { approxLatex } from '../../core/format';
 import type { Answer, Failed, Solved } from '../../engine/client';
 import { message, t } from '../../i18n';
 import { Result, Tex } from '../Tex';
+import { present } from '../result';
 import { useSoft } from '../soft';
 import { engine, engineState, mode, persisted, say, sheet } from '../state';
 import { subject } from '../subject';
@@ -212,7 +213,7 @@ function Tape({ task, way }: { task: string; way: Way }) {
           const click = () => (now && r.step?.sub ? toggle(r.key) : set({ at: r.key, shown, open }));
           if (!r.step) return (
             <div key={`${chosen}${r.key}`} class="step end" role="listitem" aria-current={now ? 'step' : undefined} onClick={click}>
-              {r.text ? <p class="says">{r.text}</p> : <div class="answer">{r.tex && <Tex>{words(r.tex)}</Tex>}{r.answer && <Result value={r.answer.latex ? { ...r.answer, latex: words(r.answer.latex) } : r.answer} decimal={false} />}</div>}
+              {r.text ? <p class="says">{r.text}</p> : <div class="answer">{r.tex && <Tex>{words(r.answer && present(r.answer, false).main.startsWith('\\approx') ? r.tex.replace(/=$/, '') : r.tex)}</Tex>}{r.answer && <Result value={r.answer.latex ? { ...r.answer, latex: words(r.answer.latex) } : r.answer} decimal={false} />}</div>}
             </div>
           );
           const { step } = r;

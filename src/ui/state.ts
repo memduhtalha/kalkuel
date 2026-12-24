@@ -1,3 +1,4 @@
+import type { Hint } from '../core/hints';
 import { computed, effect, type Signal, signal } from '@preact/signals';
 import type { Expr } from '../core/ast';
 import type { Width } from '../core/bits';
@@ -9,7 +10,7 @@ import { AREAS, type Mode } from './areas';
 import type { SoundStyle } from './sound';
 
 export type { Mode };
-export type Sheet = 'menu' | 'history' | 'vars' | 'search' | 'help' | 'settings' | 'licenses' | 'steps' | 'insight' | 'unitpicker' | null;
+export type Sheet = 'menu' | 'history' | 'vars' | 'search' | 'help' | 'settings' | 'about' | 'licenses' | 'steps' | 'insight' | 'unitpicker' | null;
 
 export interface Entry {
   id: number;
@@ -24,7 +25,11 @@ export interface Entry {
   before?: Expr | null;
   /** Nur bei Gleichungen: das Urteil, zum Beispiel „Stimmt“. */
   said?: string;
+  hints?: Hint[];
 }
+/** Gehäuse. */
+export const THEMES = ['graphit', 'hell', 'bakelit', 'seladon', 'leinen'] as const;
+export type Theme = (typeof THEMES)[number];
 export interface Stored { latex: string; expr: Expr }
 
 const KEY = 'kalkuel-v1';
@@ -32,7 +37,7 @@ const KEY = 'kalkuel-v1';
 export interface MatrixInput { rows: number; cols: number; cells: string[][] }
 export interface BitsInput { value: string; width: Width; signed: boolean }
 interface Saved {
-  mode: Mode; lang: Lang; angle: Angle; theme: 'graphit' | 'hell'; volume: number; tilt: boolean; format: NumberFormat; soundStyle: SoundStyle; onTop: boolean;
+  mode: Mode; lang: Lang; angle: Angle; theme: Theme; volume: number; format: NumberFormat; soundStyle: SoundStyle; onTop: boolean;
   entries: Entry[]; vars: Record<string, Stored>; ans: Expr | null; functions: string[]; equation: string; code: string; matrix: MatrixInput; bits: BitsInput;
 }
 function load(): Partial<Saved> {
@@ -66,7 +71,7 @@ const OLD_MODES: Record<string, Mode> = { Rechnen: 'calc', Graph: 'graph', 'Lös
 const savedMode = OLD_MODES[saved.mode as string] ?? saved.mode;
 lang.value = saved.lang ?? systemLang();
 const usual = (l: Lang) => (l === 'de' ? ',' : '.');
-numberFormat.value = { ...NORMAL, decimal: usual(lang.value), ...saved.format };
+numberFormat.value = { ...NORMAL, group: true, decimal: usual(lang.value), ...saved.format };
 /** Wechselt die Sprache und, falls nicht anders eingestellt, das Dezimalzeichen gleich mit. */
 export function setLang(to: Lang): void {
   if (numberFormat.value.decimal === usual(lang.value)) numberFormat.value = { ...numberFormat.value, decimal: usual(to) };
@@ -81,18 +86,18 @@ export const mode = signal<Mode>('calc');
 export const lastMode = signal<Mode>(AREAS.some((a) => a.id === savedMode) ? savedMode! : 'calc');
 effect(() => { if (mode.value !== 'calc') lastMode.value = mode.value; });
 export const angle = signal<Angle>(saved.angle ?? 'rad');
-export const theme = signal<'graphit' | 'hell'>(saved.theme ?? 'graphit');
+export const theme = signal<Theme>(THEMES.includes(saved.theme!) ? saved.theme! : 'graphit');
 export const volume = signal(saved.volume ?? 0.7);
 export const soundStyle = signal<SoundStyle>(saved.soundStyle ?? 'soft');
 /** Fenster bleibt über allen anderen. */
 export const onTop = signal(saved.onTop ?? false);
 /** Nur der Bildschirm, ohne Tasten. */
 export const big = persisted('big', false);
-export const tilt = signal(saved.tilt ?? false);
 export const entries = signal<Entry[]>(saved.entries ?? []);
 export const vars = signal<Record<string, Stored>>(saved.vars ?? {});
 export const ans = signal<Expr | null>(saved.ans ?? null);
-export const functions = signal<string[]>(saved.functions ?? ['x^3-3x', 'x']);
+/** Leer am Anfang; die Beispiele früherer Fassungen verschwinden, wenn sie noch unverändert sind. */
+export const functions = signal<string[]>(saved.functions && saved.functions.join('|') !== 'x^3-3x|x' ? saved.functions : ['']);
 export const equation = signal(saved.equation ?? '');
 export const code = signal(saved.code ?? (lang.value === 'de' ? EXAMPLE : EXAMPLE.replaceAll('ggT', 'gcd')));
 
@@ -118,6 +123,13 @@ export const power = signal<'boot' | 'on' | 'closing' | 'off'>('boot');
 export const glow = signal<{ id: string; alt: boolean } | null>(null);
 export const toast = signal('');
 export const busy = signal(false);
+/** Rechnungen, deren Ergebnis noch aussteht. Weitertippen geht trotzdem. */
+export const running = signal<string[]>([]);
+/** Gerade kam ein Ergebnis: Auch ein Minus rechnet jetzt damit weiter. AC oder Tippen beendet das. */
+export const fresh = signal(false);
+/** Was groß dasteht: automatisch heißt, Kommazahlen und Prozent bleiben Kommazahlen. */
+export type Form = 'auto' | 'exact' | 'decimal';
+export const form = persisted<Form>('form', 'auto');
 export const engineState = signal<'loading' | 'ready' | 'failed'>('loading');
 export const engine = new Engine((s) => (engineState.value = s));
 export const env = computed<Env>(() => ({
@@ -139,7 +151,7 @@ const save = (data: Saved) => {
 };
 effect(() =>
   save({
-    mode: lastMode.value, lang: lang.value, angle: angle.value, theme: theme.value, volume: volume.value, tilt: tilt.value,
+    mode: lastMode.value, lang: lang.value, angle: angle.value, theme: theme.value, volume: volume.value,
     format: numberFormat.value, soundStyle: soundStyle.value, onTop: onTop.value, entries: entries.value.slice(-1000),
     vars: vars.value, ans: ans.value, functions: functions.value, equation: equation.value, code: code.value, matrix: matrix.value, bits: bits.value,
   }),

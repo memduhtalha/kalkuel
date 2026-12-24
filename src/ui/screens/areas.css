@@ -1,14 +1,20 @@
 /* Lösen: Gleichung groß, Lösungen groß darunter */
 .eqs{flex:none;padding:.35em .35em 0}.eqs.many{display:grid;padding-left:1.1em;position:relative}
-.solve .math-input{border:0;box-shadow:none}.solve math-field{font-size:1.75em;min-height:1.6em}.solve .hint{font-size:1.25em;left:.45em}
-.eqs.many math-field{font-size:1.5em}
+.solve .math-input{border:0;box-shadow:none}.solve math-field{font-size:1.75em;min-height:1.6em}.solve .hint{font-size:1.75em}
+.eqs.many math-field,.eqs.many .hint{font-size:1.5em}
 .eqs.many::before{content:"";position:absolute;left:.75em;top:.7em;bottom:.3em;width:.3em;border:solid var(--mark);border-width:var(--px) 0 var(--px) max(var(--px)*2,.1em)}
 .solve .line{border:0;padding-block:.1em}.solve .line .start{flex:none;font-size:1.3em}
-.solve .line .end{flex:1;justify-content:safe flex-end;overflow-x:auto;scrollbar-width:none;min-width:0}
-.solve .main{color:var(--mark)!important;font-size:1.9em;line-height:1.3;animation:found .24s cubic-bezier(.2,1.300,.4,1) backwards;transform-origin:100% 50%}.solve .tight .main{font-size:1.45em}
+/* Whole.tsx: ganze Formel sichtbar, notfalls kleiner */
+.whole{flex:1;min-width:0;display:flex;justify-content:safe flex-end;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap}
+.whole>span{flex:none;display:flex;align-items:center;gap:.8em}.whole.stack>span{flex-direction:column-reverse;align-items:flex-end;gap:0}
+.whole.cut{mask-image:linear-gradient(to left,transparent,#000 2em)}.whole .tex{display:inline-block;padding-block:.18em}
+.solve .line .end{flex:1;min-width:0}
+.solve .main{color:var(--mark)!important;font-size:1.9em;line-height:1.3;animation:found .24s cubic-bezier(.2,1.300,.4,1) backwards;transform-origin:100% 50%}.solve :is(.tight,.snug) .main{font-size:1.45em}
 .solve .line .side{font-size:1em}.solve .verdict{margin:0;padding:.6em .9em;font-size:1.3em;color:var(--mark);line-height:1.3}
 .examples{padding-top:.4em}.examples .line .start{color:var(--soft);font-size:1.1em}
 .crossing{flex:1 1 5em;min-height:5em;width:calc(100% - 1.8em);margin:.4em .9em .5em}.solve .rows:not(:last-child){flex:0 1 auto;min-height:5em}
+/* Passen die Lösungen sonst nicht, weicht das Bild */
+.solve .alone~.crossing{display:none}.solve .rows.alone:not(:last-child){flex:1}
 /* Im Hochformat gehen viele Lösungen vor dem Bild */
 :not(.wide)>.shell .long~.crossing{display:none}:not(.wide)>.shell .solve .long{flex:1}
 @keyframes found{from{opacity:0;scale:.85}}
@@ -19,7 +25,8 @@
 .brackets input{text-align:center;font-size:1.6em;line-height:1.2;padding:.08em .1em;border-color:transparent;width:100%}.brackets.many input{font-size:1.2em}
 .sizing .brackets{border-color:var(--hot)}.size{display:flex;justify-content:center;gap:2.5em;margin:0;padding:.1em .9em .6em;color:var(--soft)}.size b{color:var(--hot);font-size:1.3em;font-weight:600;padding:0 .2em}
 .matrix .rows{border-top:var(--px) solid var(--line)}
-.matrix .line{overflow-x:auto;scrollbar-width:none}.matrix .line .end{color:var(--ink);padding:.15em 0}
+.matrix .rows .line .start{flex:none;white-space:nowrap}.matrix .line .end{flex:1;min-width:0;justify-content:flex-end;color:var(--ink);padding:.15em 0}
+.view .brackets input::placeholder{color:var(--soft);opacity:.65}
 .result .line{border:0;padding-block:.5em}.result .line .start>*{font-size:1.4em;color:var(--soft)}.result .line .main{font-size:1.5em;color:var(--mark);animation:found .24s cubic-bezier(.2,1.300,.4,1);transform-origin:100% 50%}
 @keyframes grid{from{opacity:0}}
 /* Zahlensysteme: vier Zeilen, dieselbe Zahl */
@@ -27,7 +34,8 @@
 .base{flex:none;display:grid;grid-template-columns:2.6em minmax(0,1fr);align-items:center;height:2.75em;color:var(--soft);border-bottom:var(--px) solid var(--line)}
 .view .base input{width:100%;height:100%;font-family:var(--mono);text-align:right;padding:0 .3em;border:0;transition:font-size .12s}
 .view .base input:focus{box-shadow:0 max(var(--px)*2,.1em) 0 var(--hot)}
-.base.bad input{color:var(--warn)}.hex.long{padding-top:0}.long .base{height:2.05em}.long .note{padding-top:.25em}
+.base.bad input{color:var(--warn)}.hex.long{padding-top:0}.long .base{height:2.05em}.long .two{position:relative;height:3em;container-type:inline-size}.two input:not(:focus){color:transparent}.two input:focus~.halves{display:none}
+.halves{position:absolute;right:.35em;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;font:min(1.05em,calc((100cqw - 3.4em)/23.6))/1.3 var(--mono);white-space:pre;color:var(--ink);pointer-events:none}.long .note{padding-top:.25em}
 .hex .note,.hex .error{padding:.5em 0 0;line-height:1.2;font-size:max(.86em,11px);text-align:right}.hex .error{font-size:1em}.hex .note b{color:var(--mark);font-weight:400;font-size:1.3em}
 .bits{display:grid;gap:.15em;flex:none;margin-top:auto}.bitrow{display:grid;grid-template-columns:repeat(var(--n),1fr)}
 .bits button{position:relative;height:1.5em;padding:0;font-family:var(--mono);color:var(--soft);border-radius:.25em;transition:color .12s}
@@ -36,5 +44,5 @@
 .bits.many button{height:1.3em}
 /* Python: erst nur das Programm, die Ausgabe schiebt sich nach dem Start darunter */
 .python textarea{flex:3;min-height:0;border:0;resize:none;padding:.6em .9em;font:max(1em,12px)/1.45 var(--mono);background:none;color:var(--ink);caret-color:var(--hot);outline:none;user-select:text;tab-size:4;scrollbar-width:thin}
-.output{flex:2;min-height:0;overflow:auto;margin:0;padding:.5em .9em;font:max(1.1em,12px)/1.4 var(--mono);color:var(--mark);background:var(--raise);user-select:text;white-space:pre-wrap;scrollbar-width:thin;animation:out .2s ease-out}.output b{color:var(--warn);font-weight:400}
+.output{flex:2;min-height:0;overflow:auto;margin:0;padding:.5em .9em;font:max(1.1em,12px)/1.4 var(--mono);color:var(--mark);background:var(--raise);user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;scrollbar-width:thin;animation:out .2s ease-out}.output b{color:var(--warn);font-weight:400}
 @keyframes out{from{opacity:0;translate:0 1em}}

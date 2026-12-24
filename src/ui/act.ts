@@ -1,4 +1,4 @@
-import { engine, busy, mode, power, second, sheet, abc, hexKeys, shift, angle, say, big } from './state';
+import { engine, busy, mode, second, sheet, abc, hexKeys, shift, angle, say, big } from './state';
 import { AREAS, type Mode } from './areas';
 import { type Action, type Command, type Key, LETTERS } from './keys';
 import { activate, active, type Dir, moveFocus } from './nav';
@@ -91,7 +91,6 @@ export function perform(a: Action): void {
     case 'second': return;
     case 'menu': case 'history': case 'vars': case 'search': case 'help': case 'settings': sheet.value = open === c ? null : c; return;
     case 'home': return openMode('calc');
-    case 'off': power.value = 'closing'; return;
     case 'angle': angle.value = angle.value === 'rad' ? 'deg' : 'rad'; return;
     case 'copy': run('copy'); return;
     case 'ok': return ok();

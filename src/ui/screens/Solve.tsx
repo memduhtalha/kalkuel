@@ -1,14 +1,16 @@
 import { signal } from '@preact/signals';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import type { Expr } from '../../core/ast';
 import { parseEquation } from '../../core/parse';
 import type { Answer, Failed, Solved } from '../../engine/client';
 import { message, t } from '../../i18n';
 import { toCalc } from '../act';
+import { Whole } from '../Whole';
 import { Line } from '../kit';
 import { Crossing } from '../Crossing';
 import { MathInput, readLatex } from '../MathInput';
 import { focusStop } from '../nav';
+import { present } from '../result';
 import { useSoft } from '../soft';
 import { angle, busy, engine, engineState, env, equation, persisted, say, sheet } from '../state';
 import { subject } from '../subject';
@@ -97,6 +99,8 @@ function removeLine(): boolean {
 function clear(): void {
   if (busy.value) return engine.cancel();
   if (!lines().some(Boolean)) more.value = [];
+  // MathLive merkt sich Getipptes über das Leeren hinweg: Aus 5+x, C, x würde sonst 5+×.
+  getField()?.executeCommand('moveToMathfieldEnd');
   if (solved.value || system.value) forget(); else { equation.value = ''; more.value = more.value.map(() => ''); }
   focusLine(0);
 }
@@ -122,10 +126,13 @@ function next(): void {
 }
 
 const EXAMPLES = [['x^2=5x-6'], ['x+y=5', 'x-y=1']];
+/** Die Gleichung kommt aus dem Rechnen und soll gleich gelöst werden. */
+export const autoSolve = signal(false);
 export const put = (latex: string | null) => { if (latex) toCalc(latex); };
 
 export function Solve() {
-  useEffect(() => onCommand({ equals, decimalEquals: () => void solve(), ok: () => (lineAt() < 0 ? false : next()), clear, back: removeLine }), []);
+  useEffect(() => onCommand({ equals, ok: () => (lineAt() < 0 ? false : next()), clear, back: removeLine }), []);
+  useEffect(() => { if (autoSolve.value && engineState.value === 'ready') { autoSolve.value = false; more.value = more.value.map(() => ''); void solve(); } }, [autoSolve.value, engineState.value]);
   const s = solved.value;
   const y = system.value;
   const some = lines().some((l) => l.trim());
@@ -138,8 +145,22 @@ export function Solve() {
   // Nur reelle Zahlen haben einen Platz im Bild.
   const at = s?.ok ? s.solutions.flatMap((a) => (a.approx && Number(a.approx[1]) === 0 ? [Number(a.approx[0])] : [])) : [];
   const load = (eqs: string[]) => { equation.value = eqs[0]!; more.value = eqs.slice(1); void solve(); };
-  const single = (a: Answer, name: string, key: string) => <Line key={key} onClick={() => put(a.latex)} end={<Result value={a} decimal={false} />}><Tex>{name}</Tex></Line>;
+  // Steht vor dem Wert schon ≈, wäre ein = davor falsch.
+  const single = (a: Answer, name: string, key: string) => <Line key={key} onClick={() => put(a.latex)} end={<Whole><Result value={a} decimal={false} /></Whole>}><Tex>{present(a, false).main.startsWith('\\approx') ? name.replace(/=$/, '') : name}</Tex></Line>;
   const count = s?.ok ? s.solutions.length + s.families.length : 0;
+  // Alle Lösungen sollen zu sehen sein: erst kleinere Schrift, dann weicht das Bild.
+  const rows = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = rows.current!;
+    const fit = () => {
+      el.classList.remove('snug', 'alone');
+      for (const c of ['snug', 'alone']) if (el.scrollHeight > el.clientHeight + 1) el.classList.add(c);
+    };
+    fit();
+    const o = new ResizeObserver(fit);
+    o.observe(el.parentElement!);
+    return () => o.disconnect();
+  }, [s, y, drawn.value]);
   return (
     <div class="view solve">
       <div class={`eqs${lines().length > 1 ? ' many' : ''}`}>
@@ -147,7 +168,7 @@ export function Solve() {
           <MathInput key={i} value={l} label={t('Gleichung')} hint={i ? t('Weitere Gleichung') : t('Gleichung eingeben')} focus={i === 0 || fresh} onInput={(v) => setLine(i, v)} />
         ))}
       </div>
-      <div class={`rows${count > 2 || y ? ' tight' : ''}${count > 3 ? ' long' : ''}`} role="status">
+      <div ref={rows} class={`rows${count > 2 || y ? ' tight' : ''}${count > 3 ? ' long' : ''}`} role="status">
         {busy.value && <p class="empty"><i class="spin" />{t('Kalkül rechnet, AC bricht ab')}</p>}
         {!s && !y && !busy.value && !some && <div class="examples"><p class="note">{t('Zum Beispiel')}</p>{EXAMPLES.map((x) => <Line key={x[0]} onClick={() => load(x)}><Tex>{x.join(',\\quad ')}</Tex></Line>)}</div>}
         {s && !s.ok && s.error.kind !== 'aborted' && <p class="error">{message(s.error)}</p>}
@@ -155,7 +176,7 @@ export function Solve() {
           <>
             {s.text && <p class={count ? 'note' : 'verdict'}>{message({ message: s.text, args: s.args })}</p>}
             {s.solutions.map((a, i) => single(a, s.solutions.length > 1 ? `${s.variable}_{${i + 1}}=` : `${s.variable}=`, String(i)))}
-            {s.families.map((f) => <Line key={f} onClick={() => put(f)} end={<span class="main"><Tex>{f}</Tex></span>}><Tex>{`${s.variable}=`}</Tex></Line>)}
+            {s.families.map((f) => <Line key={f} onClick={() => put(f)} end={<Whole><span class="main"><Tex>{f}</Tex></span></Whole>}><Tex>{`${s.variable}=`}</Tex></Line>)}
             {s.conditions.length > 0 && <p class="note">{t('Gilt für')} <Tex>{s.conditions.join(',\\; ')}</Tex></p>}
             {s.set && <p class="note"><Tex>{`${s.variable}\\in ${s.set}`}</Tex></p>}
           </>

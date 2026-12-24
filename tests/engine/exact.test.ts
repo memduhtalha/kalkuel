@@ -193,3 +193,15 @@ test('Lösungen, die nicht im Definitionsbereich liegen, fallen weg', () => {
   expect(values(solve(S`\ln(x^2)=0`))).toEqual([-1, 1]);
   expect(solve(S`\ln(x)=\ln(x-1)+\ln(x+1)`).solutions).toHaveLength(1);
 });
+test('faktor zerlegt ganze Zahlen in Primfaktoren, Rechnen damit geht weiter', () => {
+  const tex = (n: string) => calc(S`\operatorname{faktor}(${n})`).latex.replace(/\s/g, '');
+  expect(['360', '-12', '7', '1', '0', '2^{10}'].map(tex)).toEqual([S`2^{3}\cdot3^{2}\cdot5`, S`-2^{2}\cdot3`, '7', '1', '0', '2^{10}']);
+  expect(calc(S`\operatorname{faktor}(360)+1`).latex).toBe('361');
+  expect(calc(calc(S`\operatorname{faktor}(360)`).latex).latex).toBe('360');
+  expect(calc(S`\operatorname{faktor}(10^{60}+7)`).ok).toBe(true);
+}, 20_000);
+test('Fällt die Unbekannte weg, ist das eine Antwort', () => {
+  expect(solve('x=x')).toMatchObject({ ok: true, solutions: [], text: 'Die Gleichung stimmt immer.' });
+  expect(solve('x=x+1')).toMatchObject({ ok: true, solutions: [], text: 'Keine reelle Lösung.' });
+  expect(solve('1=2').ok).toBe(false);
+});

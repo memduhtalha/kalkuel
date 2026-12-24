@@ -1,8 +1,8 @@
 import type { KeyKind } from './sound';
 
 export type Command =
-  | 'second' | 'left' | 'right' | 'up' | 'down' | 'ok' | 'back' | 'clear' | 'undo' | 'redo' | 'equals' | 'decimalEquals'
-  | 'decimal' | 'angle' | 'menu' | 'home' | 'off' | 'history' | 'copy' | 'vars' | 'store' | 'search' | 'help' | 'settings';
+  | 'second' | 'left' | 'right' | 'up' | 'down' | 'ok' | 'back' | 'clear' | 'undo' | 'redo' | 'equals'
+  | 'decimal' | 'angle' | 'menu' | 'home' | 'history' | 'copy' | 'vars' | 'store' | 'search' | 'help' | 'settings';
 /** Entweder ein Befehl oder etwas zum Einfügen: `tex` im Formelfeld, `text` in Textfeldern. */
 export type Action = { cmd: Command; repeat?: boolean } | { tex: string; text: string };
 export interface Key {
@@ -34,9 +34,9 @@ const MIXED = svg('M2 8.500h6v7H2zM13.500 3h7v5.500h-7zM11 12h12M13.500 15.500h7
 
 export const NAV: Key[] = [
   key('second', '2nd', 'Zweitbelegung', cmd('second'), 'two'),
-  key('menu', 'Menü', 'Menü', cmd('menu'), 'sys', sec('Einstell.', 'Einstellungen', cmd('settings'))),
+  key('menu', 'Menü', 'Menü', cmd('menu'), 'sys'),
   key('home', ICON.home, 'Zum Rechnen', cmd('home'), 'sys', sec('Verlauf', 'Verlauf', cmd('history'))),
-  key('search', 'Suche', 'Funktion suchen', cmd('search'), 'sys', sec('Hilfe', 'Hilfe', cmd('help'))),
+  key('search', 'Suche', 'Suche', cmd('search'), 'sys'),
   key('x', '<em>x</em>', 'x', put('x'), undefined, sec('<em>y</em>', 'y', put('y'))),
   key('int', '<span class="big">∫</span>', 'Integral', put('\\int_{#?}^{#?}#0\\,\\mathrm{d}x', ''), undefined, sec('Σ', 'Summe', put('\\sum_{k=#?}^{#?}(#0)', 'sum('))),
   key('diff', '<span class="fr"><u>d</u><u>dx</u></span>', 'Ableitung', put('\\frac{\\mathrm{d}}{\\mathrm{d}x}(#0)', ''), undefined, sec('lim', 'Grenzwert', put('\\lim_{x\\to #?}(#0)', ''))),
@@ -63,15 +63,15 @@ export const MATH: Key[] = [
 const digit = (d: string, second?: Key['second']) => key(d, d, d, put(d), 'n', second);
 const op = (id: string, label: string, name: string, act: Action, second?: Key['second']) => key(id, label, name, act, 'o', second);
 export const PADS: Key[][] = [
-  [digit('7'), digit('8'), digit('9'), op('back', ICON.back, 'Löschen', cmd('back', true), sec(ICON.undo, 'Rückgängig', cmd('undo', true))), op('clear', 'AC', 'Alles löschen', cmd('clear'), sec('Aus', 'Ausschalten', cmd('off')))],
+  [digit('7'), digit('8'), digit('9'), op('back', ICON.back, 'Löschen', cmd('back', true), sec(ICON.undo, 'Rückgängig', cmd('undo', true))), op('clear', 'AC', 'Alles löschen', cmd('clear'))],
   [digit('4'), digit('5'), digit('6'), op('times', '×', 'Mal', put('\\cdot ', '*')), op('divide', '÷', 'Geteilt', put('\\div ', '/'))],
   [digit('1'), digit('2'), digit('3'), op('plus', '+', 'Plus', put('+')), op('minus', '−', 'Minus', put('-'))],
   [
     digit('0', sec('<em>i</em>', 'Imaginäre Einheit', put('\\imaginaryI ', '1j'))),
     key(',', ',', 'Komma', put(',', '.'), 'n', sec(';', 'Semikolon', put(';', ', '))),
-    op('exp', '×10<sup>x</sup>', 'Mal zehn hoch', put('\\cdot10^{#?}', 'e'), sec('Sichern', 'In Variable speichern', cmd('store'))),
-    op('ans', 'Ans', 'Letztes Ergebnis', put('\\mathrm{Ans}', ''), sec('Var', 'Variablen', cmd('vars'))),
-    key('equals', '=', 'Ausrechnen', cmd('equals'), 'eq', sec('≈', 'Als Dezimalzahl ausrechnen', cmd('decimalEquals'))),
+    op('exp', '×10<sup>x</sup>', 'Mal zehn hoch', put('\\cdot10^{#?}', 'e')),
+    op('ans', 'Ans', 'Letztes Ergebnis', put('\\mathrm{Ans}', ''), sec('Merken', 'Speicher', cmd('vars'))),
+    key('equals', '=', 'Ausrechnen', cmd('equals'), 'eq', sec('<em>x</em> =', 'Gleichheitszeichen', put('=', '='))),
   ],
 ];
 export const KEYS = new Map([...NAV, ...PAD, ...MATH, ...PADS.flat()].map((k) => [k.id, k]));
@@ -92,14 +92,8 @@ const PC: Record<string, string> = {
 };
 export const keyForPc = (k: string): string | undefined => PC[k] ?? (/^[0-9,]$/.test(k) ? k : undefined);
 
-/** Gruppen des Katalogs, gleichzeitig seine Funktionstasten. */
-export const FN_GROUPS = ['Grund', 'Algebra', 'Analysis', 'Zahlen', 'Winkel', 'Komplex'] as const;
-export interface Fn { name: string; hint: string; words: string; act: Action; group: (typeof FN_GROUPS)[number] }
-const GROUP: Record<string, Fn['group']> = Object.fromEntries((Object.entries({
-  Algebra: 'vereinfachen ausmult faktor ln log log₂ logₐ Σ Π nCr nPr n!', Analysis: '∫dx d/dx d²/dx² lim ∞', Zahlen: 'ggT kgV mod runden ganz abrunden aufrunden sgn min max zufall istprim',
-  Winkel: '° sin cos tan sin⁻¹ cos⁻¹ tan⁻¹ cot sec csc sinh cosh tanh arsinh arcosh artanh', Komplex: 'i Re Im Arg konj',
-}) as [Fn['group'], string][]).flatMap(([g, names]) => names.split(' ').map((n) => [n, g])));
-const fn = (name: string, hint: string, words: string, tex: string): Fn => ({ name, hint, words, act: put(tex, `${name}(`), group: GROUP[name.replace(' ', '')] ?? 'Grund' });
+export interface Fn { name: string; hint: string; words: string; act: Action }
+const fn = (name: string, hint: string, words: string, tex: string): Fn => ({ name, hint, words, act: put(tex, `${name}(`) });
 const call = (n: string, args = '(#0)') => `\\operatorname{${n}}${args}`;
 /** Alles, was die Suche findet. */
 export const CATALOG: Fn[] = [

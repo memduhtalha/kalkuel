@@ -1,0 +1,92 @@
+/* Kalkül · drei weitere Gehäuse: Bakelit, Seladon, Leinen.
+   Hinter styles.css laden. Teil A macht feste Werte aus styles.css zu Variablen; die Vorgaben sind die alten Werte,
+   Graphit und Hell bleiben also gleich. Teil B enthält je Material die Werte, zwei Flächen und die Tastenform. */
+
+/* ---------- A · feste Werte als Variablen ---------- */
+:focus-visible{outline-color:var(--focus,#ffcb57)}
+.glass{box-shadow:0 0 0 var(--rim) var(--bezel,#000),0 calc(var(--rim)*2) 0 0 var(--lip)}
+.k:not(.down) .cap{box-shadow:var(--edge,inset 0 var(--hair) 0 rgba(255,255,255,.26),inset 0 calc(-1*var(--px)) 0 rgba(0,0,0,.16))}
+.k.abc{--a:var(--abc1,#dfe9e4);--b:var(--abc2,#b9cbc3);--s:var(--abc3,#5f7269)}
+.k.two,.k.as-alt{--a:var(--two1,#ffd470);--b:var(--two2,#eeb13a);--s:var(--two3,#8a5b06);color:var(--two-ink,#241700)}
+.k.eq:not(.as-alt,.abc){--a:var(--eq1,#ee6442);--b:var(--eq2,#cf4021);--s:var(--eq3,#701c0a)}
+.pad::before{box-shadow:0 0 0 var(--hair) var(--deep,#070a09),inset 0 var(--hair) 0 rgba(255,255,255,.2)}
+.pad .dir-ok{box-shadow:0 0 0 var(--rim) var(--deep,#070a09),inset 0 var(--hair) 0 rgba(255,255,255,.28)}
+.pad .dir-ok.pressed{box-shadow:0 0 0 var(--rim) var(--deep,#070a09),inset 0 var(--rim) .14em rgba(0,0,0,.5)}
+.pad button:hover,.pad .pressed:not(.dir-ok){color:var(--turn,#ffd674)}
+.lit-alt .alt{color:var(--second-on,#241700)}.hell .lit-alt .alt{color:#fff}
+
+/* ---------- B · Bakelit: gegossenes Harz, poliert; Messingrahmen; Tasten mit Fingermulde; Bernsteinanzeige ---------- */
+.bakelit{
+  --alu1:#f3dca2;--alu2:#b98f4a;--alu3:#8a6429;--side1:#a27a3a;--side2:#543a14;
+  --face1:#4d1d13;--face2:#2b0e09;--face-ink:#fbecd4;--second:#ffcf6e;--groove:#170704;--lip:rgba(255,206,160,.24);--tray:rgba(20,4,0,.26);
+  --sys1:#6f4a35;--sys2:#76513a;--sys3:#2a140b;--sys-ink:#fff6e8;
+  --fn1:#22120d;--fn2:#38211a;--fn3:#0f0604;--fn-ink:#fdeedb;
+  --num1:#e9dcbd;--num2:#fbf3df;--num3:#a18a62;--num-ink:#24130b;
+  --op1:#bf9c70;--op2:#d8ba90;--op3:#74532d;
+  --two1:#eda32b;--two2:#ffc95c;--two3:#7a4a05;--two-ink:#2a1500;--eq1:#9c1a18;--eq2:#bb2f27;--eq3:#4b0a08;
+  --abc1:#e2cfa9;--abc2:#f3e6ca;--abc3:#8d7449;
+  --focus:#ffcf6e;--turn:#ffcf6e;--bezel:#120502;--deep:#0c0402;
+  --form:radial-gradient(90% 60% at 50% 104%,rgba(255,255,255,.2),transparent);
+  --edge:inset 0 var(--rim) .12em rgba(30,8,0,.32),inset 0 calc(-1*var(--hair)) 0 rgba(255,255,255,.4);
+  --paper:#140c06;--raise:#22160c;--ink:#fbeedb;--soft:#b79c7d;--line:#443120;--mark:#ffb545;--hot:#ff6547;--gold:#ffe08f;--tint:#38240f;--warn:#ff9a80;
+  --plot1:#ffb545;--plot2:#8fd0c0;--plot3:#a9bdff;--plot4:#ff9db0}
+.bakelit.tag{--paper:#ead9b4;--raise:#f3e6c8;--ink:#2a160b;--soft:#6a4d33;--line:#c9b286;--mark:#843405;--hot:#b4210f;--gold:#6e4400;--tint:#e0ca9b;--warn:#951d0b;
+  --plot1:#843405;--plot2:#1a5a50;--plot3:#36499f;--plot4:#96274f}
+.bakelit .shell{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7 .005' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .2 0 0 0 0 .02 1.1 0 0 0 -.44'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+  linear-gradient(118deg,var(--alu1),var(--alu2) 30%,var(--alu1) 50%,var(--alu3) 78%,var(--alu2))}
+.bakelit .face{background:radial-gradient(30em 16em at 18% -2%,rgba(255,226,196,.26),transparent 72%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0078' numOctaves='5' seed='23' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .74 0 0 0 0 .3 0 0 0 0 .13 1 0 0 0 0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='table' tableValues='0 0 0 0 .1 .02 .3 .06 .02 .26 .03 .12 0 0 0 0'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+  linear-gradient(168deg,var(--face1),var(--face2))}
+.bakelit .k{border-radius:.72em}.bakelit .k .cap{border-radius:inherit;background:var(--form),linear-gradient(var(--a),var(--b))}
+
+/* ---------- B · Seladon: glasiertes Steinzeug; roher Ton als Rahmen; Tasten wie Kiesel, an der Kante bricht die Glasur auf ---------- */
+.seladon{
+  --alu1:#cfae8e;--alu2:#b48f6c;--alu3:#95704f;--side1:#a07b5a;--side2:#5c412c;
+  --face1:#c6d8c8;--face2:#a3bda9;--face-ink:#18261e;--second:#4d2000;--groove:#56695c;--lip:rgba(255,255,255,.6);--tray:rgba(32,66,48,.12);
+  --sys1:#865335;--sys2:#70432a;--sys3:#3a2012;--sys-ink:#fff;
+  --fn1:#426555;--fn2:#315043;--fn3:#172a22;--fn-ink:#fbfdf6;
+  --num1:#fffef9;--num2:#ebe8dc;--num3:#a19d89;--num-ink:#18211b;
+  --op1:#e0d5bd;--op2:#c7b999;--op3:#7d7052;
+  --two1:#f6c565;--two2:#dc9d34;--two3:#7d5110;--two-ink:#241500;--eq1:#ac3d28;--eq2:#8f2c1b;--eq3:#4c130a;
+  --abc1:#e3eee2;--abc2:#c0d3c2;--abc3:#65796a;
+  --focus:#4d2000;--turn:#ffd58a;--bezel:#1c2a22;--deep:#14231c;--second-on:#fff;
+  --form:radial-gradient(70% 34% at 36% 14%,rgba(255,255,255,.17),transparent);
+  --edge:inset 0 0 0 var(--hair) rgba(196,150,108,.5),inset 0 var(--rim) .1em rgba(255,255,255,.35),inset 0 -.18em .3em rgba(10,24,16,.2);
+  --paper:#10140f;--raise:#1b211a;--ink:#f1f2e6;--soft:#a3aa98;--line:#363e33;--mark:#cfe08d;--hot:#ff7350;--gold:#ffcb6b;--tint:#2c341f;--warn:#ff9c82;
+  --plot1:#cfe08d;--plot2:#f0a878;--plot3:#8ec6e8;--plot4:#dba8dc}
+.seladon.tag{--paper:#e9e8d9;--raise:#f3f2e7;--ink:#19211a;--soft:#535b4c;--line:#c0c1ab;--mark:#3b5a12;--hot:#ad3315;--gold:#754600;--tint:#d5dbbb;--warn:#a02a12;
+  --plot1:#3b5a12;--plot2:#904410;--plot3:#1f5a86;--plot4:#7d3a7f}
+.seladon .shell{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .1 0 0 0 0 .04 2.4 0 0 0 -1.08'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+  linear-gradient(135deg,var(--alu1),var(--alu2) 55%,var(--alu3));
+  box-shadow:inset 0 var(--rim) .1em rgba(255,240,220,.6),inset 0 calc(-1*var(--rim)) .2em rgba(50,24,8,.5),0 0 0 var(--px) rgba(50,28,12,.5),0 .3em .7em rgba(0,0,0,.4)}
+.seladon .face{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='384' height='384'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.62' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .25 0 0 0 0 .13 5 0 0 0 -3.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.19'/%3E%3C/svg%3E"),
+  radial-gradient(30em 18em at 20% -2%,rgba(255,255,255,.5),transparent 72%),linear-gradient(168deg,var(--face1),var(--face2));
+  box-shadow:0 0 0 var(--rim) rgba(60,34,16,.6),inset 0 0 0 var(--rim) rgba(176,128,86,.75),inset 0 0 .5em .12em rgba(226,206,168,.75),inset 0 -.5em 1.4em rgba(38,84,62,.35)}
+.seladon .brand stop:first-child{stop-color:#b8631a}.seladon .brand stop:last-child{stop-color:#8f2413}
+.seladon .k{border-radius:.95em}.seladon .k .cap{border-radius:inherit;background:var(--form),linear-gradient(var(--a),var(--b))}
+
+/* ---------- B · Leinen: Bucheinband; Rahmen ist der Buchblock mit Papierkanten; flache Tasten wie Karton ---------- */
+.leinen{
+  --alu1:#f4eddc;--alu2:#e2d8c1;--alu3:#cbbfa4;--side1:#efe6d1;--side2:#a99c80;
+  --face1:#2c3d6b;--face2:#202d53;--face-ink:#f7f2e4;--second:#f7d588;--groove:#101a34;--lip:rgba(190,206,245,.22);--tray:rgba(8,14,34,.2);
+  --sys1:#5d6a8c;--sys2:#4f5b7c;--sys3:#1d2540;--sys-ink:#fff;
+  --fn1:#1f2946;--fn2:#19223b;--fn3:#090e1c;--fn-ink:#f8f4e8;
+  --num1:#fcf9f0;--num2:#f3eee0;--num3:#aca286;--num-ink:#1a2036;
+  --op1:#d9d0bc;--op2:#cbc1aa;--op3:#7d735a;
+  --two1:#f5cf78;--two2:#e8bb5a;--two3:#80590f;--two-ink:#241700;--eq1:#c43827;--eq2:#ad2c1d;--eq3:#5f130a;
+  --abc1:#e6e6ea;--abc2:#d3d5de;--abc3:#6f7690;
+  --focus:#f7d588;--turn:#f7d588;--bezel:#0a1022;--deep:#070b18;
+  --edge:inset 0 var(--px) 0 rgba(255,255,255,.3),inset 0 calc(-1*var(--px)) 0 rgba(0,0,0,.14);
+  --paper:#0d1220;--raise:#182033;--ink:#f2f0e8;--soft:#9ca6bf;--line:#303a54;--mark:#a5c4ff;--hot:#ff6b57;--gold:#ffd27a;--tint:#22304f;--warn:#ff9b8c;
+  --plot1:#a5c4ff;--plot2:#ffc47a;--plot3:#8fdcb4;--plot4:#f2a5cf}
+.leinen.tag{--paper:#f1ecdd;--raise:#faf7ed;--ink:#1b2136;--soft:#565c70;--line:#c3c9d6;--mark:#23479c;--hot:#bb2a19;--gold:#7a4e00;--tint:#d9dfec;--warn:#a5281a;
+  --plot1:#23479c;--plot2:#9a4d00;--plot3:#1c6a49;--plot4:#8a2f68}
+.leinen .shell{background:linear-gradient(135deg,var(--alu1),var(--alu2) 60%,var(--alu3));
+  box-shadow:inset 0 0 0 var(--px) #fffaf0,inset 0 0 0 calc(var(--px)*2) #b9ac8f,inset 0 0 0 calc(var(--px)*3) #f8f1e0,inset 0 0 0 calc(var(--px)*4) #c6ba9d,inset 0 0 0 calc(var(--px)*5) #f5eddb,0 0 0 var(--px) rgba(40,32,16,.55),0 .3em .7em rgba(0,0,0,.4)}
+.leinen .face{background:radial-gradient(34em 20em at 20% 0,rgba(255,255,255,.07),transparent 70%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .11' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .78 0 0 0 0 .84 0 0 0 0 1 0.62 0 0 0 -.28'/%3E%3C/filter%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.11 .8' numOctaves='2' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .02 0 0 0 0 .04 0 0 0 0 .14 1.2 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E"),
+  linear-gradient(168deg,var(--face1),var(--face2))}
+.leinen .k{border-radius:.24em}.leinen .k .cap{border-radius:.18em}
+.leinen .brand b{color:var(--second)}
+/* Goldprägung um den Ziffernblock */
+.leinen .tray{box-shadow:inset 0 0 0 var(--hair) rgba(240,205,130,.5),inset 0 0 0 calc(var(--hair) + var(--px)) rgba(6,10,28,.45)}

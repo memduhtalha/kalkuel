@@ -883,19 +883,45 @@ def counter(left, right, at):
     return [fact("counter", de("Gegenbeispiel"), places(at)), *sides(a, b)]
 
 
+NEVER = de("Keine reelle Lösung")
+
+
+def isolated(left, gap, free):
+    """y = 2x + 1: Eine Unbekannte, die nur einfach und mit fester Zahl davor vorkommt, lässt sich ohne Einschränkung auflösen."""
+    order = sorted(free, key=lambda s: (s != left, s.name != "y", s.name))
+    if left not in free and not any(s.name == "y" for s in free):
+        order.reverse()
+    for s in order:
+        c = sp.diff(gap, s)
+        if c.is_number and c != 0:
+            return s.name, latex(sp.expand(s - gap / c))
+    return None
+
+
 def check_open(left, right, names, at):
     """Nicht immer wahr: Für welche Zahlen dann?"""
     against = counter(left, right, at)
     gap = part(0.8, lambda: sp.factor(sp.expand(left - right)))
     rest = [fact("gap", de("Linke minus rechte Seite"), latex(gap), use=latex(gap))] if gap is not None and len(latex(gap)) < 120 else []
     if len(names) > 1:
-        return verdict("false", de("Stimmt nicht"), against + rest)
+        plain = part(0.8, lambda: sp.expand(left - right))
+        free = plain.free_symbols if plain is not None and at else set(names)
+        if not free:
+            return verdict("never", NEVER, against + rest)
+        if len(free) > 1:
+            goal = isolated(left, plain, free) if at else None
+            if goal is None:
+                return verdict("false", de("Stimmt nicht immer"), against + rest)
+            s, tex = goal
+            return verdict("some", de("Gilt nur für"), [fact("solution", de("Aufgelöst"), f"{s}={tex}", use=tex), *against, *rest], latex=f"{s}={tex}")
+        names = sorted(free, key=lambda s: s.name)
+        left, right = plain, sp.Integer(0)
     x = names[0]
     found = part(2.0, solutions, left - right, x)
     if isinstance(found, list):
         found = [r for r in found if real_value(left, {x: r}) is not None]
         if not found:
-            return verdict("never", de("Stimmt nie"), [*against, *rest, fact("reals", de("Lösungen"), text=de("Keine reelle Zahl passt"))])
+            return verdict("never", NEVER, [*against, *rest, fact("reals", de("Lösungen"), text=de("Keine reelle Zahl passt"))])
         rows = [value("solution", de("Lösung"), r) for r in found[:4]]
         return verdict("some", de("Gilt nur für"), rows + against + rest, latex=listed([f"{x.name}={shown(r)}" if "approx" not in shown(r) else f"{x.name}{shown(r)}" for r in found], 4))
     if found is not None:

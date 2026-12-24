@@ -9,6 +9,7 @@ import { letterOn, openMode, perform, press, pressSoft, toggleBig } from './act'
 import { area, AREAS, type Mode } from './areas';
 import { focusNow, nextPlaceholder, relayKey, typedPower, typeKey } from './field';
 import { ICON, type Key, keyForPc, KEYS, MATH, NAV, PAD, PADS, soundKind } from './keys';
+import { Logo } from './Logo';
 import { active, type Dir, focusStop, stops } from './nav';
 import { Calculate } from './screens/Calculate';
 import { Constants } from './screens/Constants';
@@ -25,8 +26,11 @@ import { Sheets, sheetTitle } from './Sheets';
 import { more, softKeys } from './soft';
 import { More } from './More';
 import { KeySound } from './sound';
-import { abc, angle, big, busy, engine, engineState, glow, mode, onTop, power, screenTheme, second, sheet, shift, soundStyle, theme, tilt, toast, volume } from './state';
-import { continues, getField, handler, insert, textField } from './target';
+import { available, checkQuietly } from './update';
+import { abc, angle, big, busy, engine, engineState, fresh, glow, mode, onTop, power, screenTheme, second, sheet, shift, soundStyle, theme, toast, volume } from './state';
+import { capture, continues, getField, handler, insert, textField, typedAt } from './target';
+import { some } from '../core/hints';
+import { canonical, parse } from '../core/parse';
 
 const sound = new KeySound();
 sound.prepare();
@@ -178,10 +182,17 @@ function keyDown(e: KeyboardEvent): void {
   }
   if (e.key === '²' || e.key === '³') { e.preventDefault(); e.stopPropagation(); insert({ tex: `#@^{${e.key === '²' ? 2 : 3}}`, text: '' }, true); return; }
   if (e.key === '=' && mode.value === 'solve') { e.preventDefault(); e.stopPropagation(); insertEquals(); return; }
+  if (capture.value?.(e.key)) { e.preventDefault(); e.stopPropagation(); return; }
+  // Ohne Unbekannte heißt = ausrechnen, wie auf jedem Taschenrechner. Mit x beginnt eine Gleichung.
+  if (e.key === '=' && mode.value === 'calc' && f.value) {
+    const r = parse(canonical(f.value));
+    if (!r.ok || !some(r.value, (x) => x.t === 'sym')) { e.preventDefault(); e.stopPropagation(); perform({ cmd: 'equals' }); return; }
+  }
   if (e.key === '\\') { e.preventDefault(); e.stopPropagation(); return; }
   if (e.key === 'Tab' && inField && nextPlaceholder(f, e.shiftKey ? -1 : 1)) { e.preventDefault(); e.stopPropagation(); return; }
+  if (e.key.length === 1) typedAt.value = performance.now();
   if (!e.altKey || e.key.length === 1) {
-    if (continues(f.value) && /^[*+/^!%]$/.test(e.key)) insert({ tex: '\\mathrm{Ans}', text: '' });
+    if (continues(f.value) && (fresh.value ? /^[-*+/^!%]$/ : /^[*+/^!%]$/).test(e.key)) insert({ tex: '\\mathrm{Ans}', text: '' });
     if (inField && typeKey(f, e.key)) { e.preventDefault(); e.stopPropagation(); return; }
   }
   // Lostippen geht immer, auch wenn gerade kein Feld aktiv ist.
@@ -270,6 +281,7 @@ function Pad() {
 
 const testSound = () => { sound.volume = volume.value; sound.style = soundStyle.value; sound.play('number', 'down'); setTimeout(() => sound.play('number', 'up'), 110); };
 
+checkQuietly();
 export function App() {
   const device = useRef<HTMLDivElement>(null);
   sound.volume = volume.value;
@@ -282,17 +294,9 @@ export function App() {
     const up = (e: PointerEvent) => release(e.pointerId);
     const keyUp = (e: KeyboardEvent) => release(e.code);
     const blur = () => [...releases.keys()].forEach(release);
-    const light = (e: PointerEvent) => {
-      if (!tilt.value) return;
-      const x = e.clientX / innerWidth - 0.5;
-      const y = e.clientY / innerHeight - 0.5;
-      el.style.setProperty('--rx', `${5 - y * 8}deg`);
-      el.style.setProperty('--ry', `${-6 + x * 16}deg`);
-    };
     addEventListener('resize', resize);
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
-    addEventListener('pointermove', light);
     addEventListener('keydown', keyDown, true);
     addEventListener('keyup', keyUp, true);
     addEventListener('blur', blur);
@@ -333,18 +337,18 @@ export function App() {
   useEffect(() => { void win?.setAlwaysOnTop(onTop.value); }, [onTop.value]);
   const state = engineState.value;
   return (
-    <div class={`stage ${theme.value} ${screenTheme.value}${tilt.value ? ' tilt' : ''}`}>
+    <div class={`stage ${theme.value} ${screenTheme.value}`}>
       <div class={`device${big.value ? ' big' : ''}${second.value ? ' second' : ''}${abc.value ? ' letters-on' : ''}${wide.value ? ' wide' : ''} is-${power.value}`} ref={device}>
-        {tilt.value && Array.from({ length: 12 }, (_, i) => <div class="layer" key={i} style={{ '--i': 12 - i }} />)}
         <div class="shell" data-tauri-drag-region>
           <div class="face" onPointerDown={pointerDown} onContextMenu={(e) => e.preventDefault()}>
             <div class="top" data-tauri-drag-region>
               <div class="brand">
-                <svg viewBox="0 0 28 28" aria-hidden="true"><defs><linearGradient id="lg" x2=".6" y2="1"><stop stop-color="#ffd674" /><stop offset="1" stop-color="#e2552f" /></linearGradient></defs><path fill="url(#lg)" d="M7 4h4l9 20h-4.600L11.600 15 7.400 24H3l6.600-13.400L8.400 8H7z" /></svg>
+                <Logo />
                 <b>Kalkül</b>
               </div>
+              {available() && <button class="fresh-tag" title={t('Version {v} laden', { v: available() })} onClick={() => { sheet.value = 'about'; }}>{t('Neue Version')}</button>}
               <div class="win">
-                <button aria-label={big.value ? t('Tasten zeigen') : t('Nur Bildschirm')} title={big.value ? t('Tasten zeigen') : t('Nur Bildschirm')} aria-pressed={big.value} onClick={toggleBig} dangerouslySetInnerHTML={{ __html: ICON.full }} />
+                {(big.value || ['graph', 'table', 'python'].includes(mode.value)) && <button aria-label={big.value ? t('Tasten zeigen') : t('Nur Bildschirm')} title={big.value ? t('Tasten zeigen') : t('Nur Bildschirm')} aria-pressed={big.value} onClick={toggleBig} dangerouslySetInnerHTML={{ __html: ICON.full }} />}
                 <button aria-label={t('Einstellungen')} title={`${t('Einstellungen')} (${t('Strg')} + ,)`} onClick={() => perform({ cmd: 'settings' })} dangerouslySetInnerHTML={{ __html: ICON.gear }} />
                 {win && <button aria-label={t('Fenster verkleinern')} title={t('Fenster verkleinern')} onClick={() => void win.minimize()} dangerouslySetInnerHTML={{ __html: ICON.min }} />}
                 {win && <button aria-label={t('Schließen')} title={t('Schließen')} onClick={() => { power.value = 'closing'; }} dangerouslySetInnerHTML={{ __html: ICON.close }} />}

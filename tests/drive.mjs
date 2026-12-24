@@ -25,7 +25,7 @@ export async function open({ width = 480, height = 900, scale = 1, url = 'http:/
   const screen = () => page.locator('.screen').innerText();
   /** Öffnet einen Bereich, zum Beispiel 'stats'. Kennungen stehen in src/ui/areas.ts. */
   const area = async (id) => {
-    const order = ['calc', 'graph', 'solve', 'table', 'stats', 'units', 'constants', 'formulas', 'matrix', 'base', 'python'];
+    const order = ['calc', 'units', 'formulas', 'solve', 'graph', 'table', 'stats', 'matrix', 'constants', 'base', 'python'];
     if (id === 'python') { await press('menu'); await page.keyboard.press(','); } else await page.keyboard.press(`Control+${(order.indexOf(id) + 1) % 10}`);
     await page.waitForTimeout(80);
   };

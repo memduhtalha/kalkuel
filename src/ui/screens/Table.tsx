@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
-import type { CalcError } from '../../core/ast';
+import type { CalcError, Expr } from '../../core/ast';
 import { evalFast } from '../../core/fast';
 import { numberFormat } from '../../core/format';
 import { parse } from '../../core/parse';
@@ -11,7 +11,8 @@ import { MathInput, readLatex } from '../MathInput';
 import { useSoft } from '../soft';
 import { angle, env, functions, mode, persisted, say } from '../state';
 import { editCommand, getField, onCommand, textField } from '../target';
-import { Field, localize, Num, plain, short } from './parts';
+import { Field, localize, Num, short } from './parts';
+import { knob, knobs, letters } from './Graph';
 import { useLanding, useSize, valueToCalc } from './Units';
 import './table.css';
 
@@ -38,12 +39,16 @@ function compile(latex: string): F | CalcError | null {
   // „y = …“ und „f(x) = …“ sind wie im Graph erlaubt.
   const r = parse(readLatex(latex.includes('=') ? latex.slice(latex.lastIndexOf('=') + 1) : latex));
   if (!r.ok) return r.error;
-  const [e, a] = [env.value, angle.value];
-  const f = (x: number) => evalFast(r.value, e, a, { x });
+  // Andere Buchstaben haben die Werte, die im Graph an den Reglern eingestellt sind.
+  const own = [...letters(r.value)];
+  if (own.includes('y')) return { kind: 'math', message: 'Nutze x als Variable.' };
+  const [a, set] = [angle.value, Object.fromEntries(own.map((n) => [n, knob(n).v]))];
+  const e = { ...env.value, vars: { ...env.value.vars, ...Object.fromEntries(own.map((n) => [n, { t: 'sym', n } as Expr])) } };
+  const f = (x: number) => evalFast(r.value, e, a, { ...set, x });
   if ([-7.3, -0.6, 0.4, 0.9, 1.7, 25.3, 1000.7].some((x) => Number.isFinite(f(x)))) return f;
   const tree = JSON.stringify(r.value);
   if (/"t":"(int|diff|sum|prod|lim)"/.test(tree)) return { kind: 'math', message: 'Integrale, Ableitungen, Summen und Grenzwerte kann die Tabelle nicht rechnen.' };
-  return /"t":"sym","n":"[a-wyz]"/.test(tree) ? { kind: 'math', message: 'Nutze x als Variable.' } : f;
+  return f;
 }
 const setFunction = (i: number, latex: string) => {
   const next = [...functions.value];
@@ -75,6 +80,17 @@ export function fitDigits(v: number, chars: number): number {
   return Number(v.toPrecision(Math.max(e >= 0 && e < 10 ? Math.min(10, e + 1) : 2, Math.min(10, Math.floor(chars) - extra))));
 }
 
+/** Alle Ziffern, die sicher stimmen; das Rauschen dahinter (0,30000000000000004) fällt weg. */
+const plain = (v: number) => localize(String(Number(v.toPrecision(15))));
+/** x ungekürzt, solange es höchstens 15 Ziffern sind: 9999999998 und 9999999999 sollen verschieden aussehen. */
+export const xDigits = (v: number): string => (v !== 0 && (Math.abs(v) < 1e-5 || Math.abs(v) >= 1e15) ? '' : plain(v).replace('-', '−'));
+function XValue({ v, room }: { v: number; room: number }) {
+  const text = xDigits(v);
+  // Mit eigenem Zahlenformat gilt dieses, wenn dabei nichts verloren geht.
+  if (!text || (numberFormat.value.mode !== 'norm' || numberFormat.value.group) && text.length <= 8) return <Num v={fitDigits(v, room)} />;
+  return <span style={{ fontSize: text.length > room ? `${room / text.length}em` : undefined }}>{text}</span>;
+}
+
 const body = () => document.querySelector<HTMLInputElement>('.table .now input');
 const toBody = () => { const el = body(); el?.focus({ preventScroll: true }); el?.select(); };
 function toFunction(i: number, left = 30): void {
@@ -90,7 +106,7 @@ const inHead = () => place.value !== 'body';
 export function Table() {
   const [sheetBox, size] = useSize<HTMLDivElement>();
   const { start, step, n: saved = 0 } = setup.value;
-  const compiled = useMemo(() => LETTERS.map((_, i) => compile(functions.value[i] ?? '')), [functions.value, env.value, angle.value]);
+  const compiled = useMemo(() => LETTERS.map((_, i) => compile(functions.value[i] ?? '')), [functions.value, env.value, angle.value, knobs.value]);
   const columns = compiled.flatMap((f, i) => (typeof f === 'function' ? [{ f, i }] : []));
   // Leere Spalten stehen nur da, solange man in ihnen schreibt.
   const filled = LETTERS.flatMap((_, i) => ((functions.value[i] ?? '').trim() || place.value === i ? [i] : []));
@@ -113,7 +129,13 @@ export function Table() {
   // Die Cursorzeile liegt fest in der Mitte, die Tabelle gleitet darunter durch.
   const above = Math.max(1, Math.floor((size.h / (ROW * size.em) - 1) / 2));
   const lines = Array.from({ length: 2 * above + 1 }, (_, k) => k - above);
-  const chars = (size.w - 7.3 * size.em) / Math.max(1, shownFns.length) / (0.56 * BIG * size.em) - 1.6;
+  // Die x-Spalte wird so breit wie ihre längste Zahl; jede Zeile zeigt ihr ganzes x.
+  const typed = draft.value ?? localize(plain(x));
+  const room = shownFns.length > 2 ? 9 : 12;
+  const xText = Math.max(typed.length, ...lines.map((d) => xDigits(xAt(origin, width, n + d)).length));
+  const xChars = Math.max(8, Math.min(room, xText + 0.5));
+  const xWidth = 0.56 * xChars + 0.3;
+  const chars = (size.w - (BIG * xWidth + 1.8) * size.em) / Math.max(1, shownFns.length) / (0.56 * BIG * size.em) - 1.6;
 
   useLanding(() => (columns.length ? toBody() : toFunction(0)));
   // Nach jedem Schritt ersetzt die nächste Ziffer wieder das ganze x.
@@ -135,7 +157,7 @@ export function Table() {
       } else if (textField() || !f || !nextPlaceholder(f)) toBody();
     };
     return onCommand({
-      up: () => (inHead() ? false : live.current.go(-1)), down: () => (inHead() ? toBody() : live.current.go(1)), left: sideways(-1), right: sideways(1), ok: enter(true), equals: enter(false),
+      up: () => (inHead() ? false : live.current.go(-1)), down: () => (inHead() ? (body() ? toBody() : typeof place.value === 'string' && toFunction(0)) : live.current.go(1)), left: sideways(-1), right: sideways(1), ok: enter(true), equals: enter(false),
       clear: () => {
         if (!inHead()) { if (draft.value === null) put({ n: 0 }); draft.value = null; return; }
         if (textField()) return void editCommand('clear');
@@ -189,7 +211,7 @@ export function Table() {
 
   const problem = own && !own.ok ? own.error : !by.ok ? by.error : !from.ok ? from.error : null;
   return (
-    <div class="view table">
+    <div class="view table" style={{ '--x': `${xWidth}em` }}>
       <div class="range">
         <label class="start" onFocusIn={() => { place.value = 'start'; }}><span>{t('Start')}</span><Field value={localize(start)} label={t('Start')} number={false} bad={!from.ok} onInput={(v) => put({ start: v, n: 0 })} /></label>
         <label class="step" onFocusIn={() => { place.value = 'step'; }}><span>{t('Schritt')}</span><Field value={localize(step)} label={t('Schritt')} number={false} bad={!by.ok || !by.value} onInput={(v) => put({ step: v })} /></label>
@@ -212,8 +234,8 @@ export function Table() {
           const v = xAt(origin, width, n + d);
           return (
             <div key={d} role="row" class={`v-row${d ? '' : ' now'}`} aria-selected={!d} onPointerDown={(e) => { if (!d) return; e.preventDefault(); toBody(); go(d); }}>
-              <span role="gridcell" class={`x${!d && col < 0 ? ' at' : ''}`}>{d ? <Num v={fitDigits(v, 8)} />
-                : <input type="text" spellcheck={false} autocomplete="off" data-decimal={numberFormat.value.decimal} aria-label={t('Eigener x-Wert')} aria-invalid={own && !own.ok ? true : undefined} value={draft.value ?? localize(plain(x))}
+              <span role="gridcell" class={`x${!d && col < 0 ? ' at' : ''}`}>{d ? <XValue v={v} room={xChars} />
+                : <input type="text" spellcheck={false} autocomplete="off" data-decimal={numberFormat.value.decimal} aria-label={t('Eigener x-Wert')} aria-invalid={own && !own.ok ? true : undefined} value={typed} style={{ fontSize: typed.length > xChars ? `${xChars / typed.length}em` : undefined }}
                   onFocus={(e) => { place.value = 'body'; e.currentTarget.select(); }} onInput={(e) => { draft.value = e.currentTarget.value; }} />}</span>
               {shownFns.map((i) => { const c = columns.find((k) => k.i === i); return <span role="gridcell" key={i} class={!d && i === col ? 'at' : ''} onPointerDown={() => { if (c) column.value = i; }}>{!c || (!d && own && !own.ok) ? '' : <Num v={fitDigits(sample(c.f, v), chars)} />}</span>; })}
             </div>

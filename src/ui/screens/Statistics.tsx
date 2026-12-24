@@ -245,7 +245,7 @@ function span(dist: Dist, v: number[]): [number, number] {
 
 /** Berechneter Wert: OK setzt ihn ins Rechenfeld ein. */
 const Fact = ({ name, side, v, id, count, lead }: { name: string; side?: string; v: number; id: string; count?: boolean; lead?: boolean }) => (
-  <div class={lead ? 'lead' : undefined} onFocusCapture={() => { spot.value = id; }}><Line onClick={() => valueToCalc(v)} end={<Num v={v} count={count} />}>{name}{side && <small>{side}</small>}</Line></div>
+  <div class={lead ? 'lead' : undefined} onFocusCapture={() => { spot.value = id; }}><Line onClick={() => valueToCalc(v)} end={<span><Num v={v} count={count} /></span>}>{name}{side && <small>{side}</small>}</Line></div>
 );
 /** Eingabe: Ziffern schreiben hinein, ←/→ verstellt den Wert. */
 const Ask = ({ name, id, children }: { name: string; id: string; children: ComponentChildren }) => (

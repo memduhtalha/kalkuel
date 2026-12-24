@@ -47,8 +47,6 @@ npx tauri build --no-bundle
 
 Das Programm liegt danach in `src-tauri/target/release/kalkuel.exe`. Beim ersten Mal werden Python- und Rust-Pakete geladen, dafür ist Internet nötig.
 
-Ohne `--no-bundle` entsteht zusätzlich ein Installationsprogramm in `src-tauri/target/release/bundle/nsis`. Dafür lädt Tauri das Werkzeug NSIS herunter.
-
 ## Entwicklung
 
 | Befehl | Zweck |

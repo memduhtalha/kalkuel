@@ -42,6 +42,12 @@ export function turn(latex: string, d: Dial, by: number): string {
   return latex.slice(0, t.from) + next + latex.slice(t.to);
 }
 
+/** Setzt für eine Zahl der Rechnung eine andere ein. */
+export function replaceNumber(latex: string, index: number, text: string): string {
+  const t = numbers(latex)[index];
+  return t ? latex.slice(0, t.from) + text + latex.slice(t.to) : latex;
+}
+
 /** Eine Stelle nach links (gröber) oder rechts (feiner), höchstens sechs Nachkommastellen. */
 export function shiftPlace(latex: string, d: Dial, step: 1 | -1): Dial {
   const t = numbers(latex)[d.index];

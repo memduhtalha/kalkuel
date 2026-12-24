@@ -89,6 +89,9 @@ function tokenize(src: string): Token[] {
   return out;
 }
 
+/** Divisionen, hinter deren ÷ ein Malzeichen fehlt, mit der Stelle des Nenners im gelesenen Text. */
+export const tight = new WeakMap<Expr, [from: number, to: number]>();
+
 class Parser {
   private p = 0;
   private bound: string[] = [];
@@ -131,7 +134,7 @@ class Parser {
   }
   private missing(): ParseError { return new ParseError(t('Hier fehlt noch etwas.'), this.offset()); }
   private separatorError(): ParseError {
-    return new ParseError(t('Trenne mehrere Werte mit ; statt mit einem Komma.'), this.offset(), 'args');
+    return new ParseError(this.peek() === ';' ? t('Mehrere Werte gehen nur in Funktionen wie max(3;4).') : t('Trenne mehrere Werte mit ; statt mit einem Komma.'), this.offset(), 'args');
   }
 
   /** \mathrm{d} ist außerhalb von Integral und Ableitung der Tag. */
@@ -244,7 +247,12 @@ class Parser {
     let left = this.juxtaposed(() => true);
     for (;;) {
       if (this.eat('\\cdot') || this.eat('\\times')) left = times(left, this.signed());
-      else if (this.eat('\\div') || this.eat('/')) left = { t: 'div', n: left, d: this.signed() };
+      else if (this.eat('\\div') || this.eat('/')) {
+        const from = this.toks[this.p]?.at ?? 0;
+        const d = this.signed();
+        left = { t: 'div', n: left, d };
+        if (this.implied) tight.set(left, [from, this.toks[this.p]?.at ?? this.end]);
+      }
       else return left;
     }
   }
@@ -255,7 +263,11 @@ class Parser {
     return this.juxtaposed(() => true);
   }
 
+  /** Hatte das zuletzt gelesene Produkt ein unsichtbares Mal? */
+  private implied = false;
+
   private juxtaposed(allow: () => boolean): Expr {
+    let implied = false;
     let e = this.postfix();
     const parts: Expr[] = [];
     while (this.startsFactor() && allow()) {
@@ -266,7 +278,9 @@ class Parser {
         if (!this.unitAt(this.p)) throw new ParseError(t('Zwischen Einheit und Zahl fehlt ein Rechenzeichen.'), this.offset());
       }
       e = times(e, this.postfix());
+      implied = true;
     }
+    this.implied = implied;
     return parts.length ? { t: 'add', a: [...parts, e] } : e;
   }
 

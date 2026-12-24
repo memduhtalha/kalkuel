@@ -113,12 +113,12 @@ function unitKeys(f: MathfieldElement, e: KeyboardEvent): void {
   e.stopImmediatePropagation();
 }
 
-/** ⌫ nimmt eine Einheit als Ganzes weg, sonst bliebe von km ein k übrig. */
+/** ⌫ nimmt eine Einheit und Ans als Ganzes weg, sonst bliebe von km ein k übrig. */
 function deleteUnit(f: MathfieldElement, e: InputEvent): void {
   if (!e.inputType?.startsWith('delete') || !f.selectionIsCollapsed) return;
   let [from, text] = [f.position, ''];
   for (let m; (m = /^\\mathrm\{(.+)\}$/.exec(char(f, from))); from--) text = m[1] + text;
-  if (!findUnit(text)) return;
+  if (!findUnit(text) && text !== 'Ans') return;
   if (char(f, from) === '\\,') from--;
   if (f.position - from < 2) return;
   e.preventDefault();
@@ -214,7 +214,7 @@ export function MathInput({ value, label, hint, focus, onInput }: Props) {
 
   return (
     <div class="math-input" ref={host}>
-      {hint && !value && <span class="hint">{hint}</span>}
+      {hint && !value && <span class="hint"><span>{hint}</span></span>}
     </div>
   );
 }

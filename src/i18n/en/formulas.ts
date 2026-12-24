@@ -1,7 +1,7 @@
 export default {
   // Oberfläche
-  'Alle Felder leeren': 'Clear all fields', 'Andere Formel': 'Another formula',
-  'Suchen': 'Find', 'Gesucht': 'Solve for', 'Einheit': 'Unit', 'Einsetzen': 'Insert', 'Beispiel': 'Example', 'Leeren': 'Clear', 'Liste': 'List', 'Gruppe': 'Group', 'Zuletzt': 'Recent',
+  'Ins Rechnen': 'Use in calc', 'Ergebnis ins Rechnen übernehmen': 'Use the result in Calculate', 'Alle Felder leeren': 'Clear all fields', 'Andere Formel': 'Another formula',
+  'Suchen': 'Find', 'Gesucht': 'Solve for', 'Einheit': 'Unit', 'Beispiel': 'Example', 'Leeren': 'Clear', 'Liste': 'List', 'Gruppe': 'Group', 'Zuletzt': 'Recent',
   'Formel suchen': 'Find a formula', 'Nichts gefunden.': 'Nothing found.',
   'oder': 'or', 'Einheit von {name}': 'Unit of {name}',
   '{name}: Der Wert muss größer als {a} sein.': '{name}: The value must be greater than {a}.', '{name}: Der Wert muss mindestens {a} sein.': '{name}: The value must be at least {a}.', '{name}: Der Wert muss zwischen {a} und {b} liegen.': '{name}: The value must be between {a} and {b}.',
@@ -12,14 +12,14 @@ export default {
   'Alltag': 'Everyday', 'Formen': 'Shapes', 'Dreieck': 'Triangle', 'Algebra': 'Algebra', 'Bewegung': 'Motion', 'Energie': 'Energy', 'Strom': 'Electricity', 'Wärme': 'Heat', 'Wellen': 'Waves', 'Chemie': 'Chemistry', 'Digital': 'Digital',
   'Jahre': 'years', 'Monate': 'months', 'pro l': 'per l', 'pro kWh': 'per kWh',
   // Alltag
-  'Prozentwert': 'Percentage of a value', 'Grundwert': 'Whole', 'Prozentsatz': 'Percentage', 'Prozentuale Änderung': 'Percentage change', 'Änderung': 'Change', 'Alter Wert': 'Old value', 'Neuer Wert': 'New value',
+  'Prozentrechnung': 'Percentages', 'Prozentwert': 'Part', 'Ganzer Betrag': 'Whole amount', 'Der ganze Betrag heißt in der Schule Grundwert.': 'The whole amount is also called the base value.', 'Prozentsatz': 'Percentage', 'Prozentuale Änderung': 'Percentage change', 'Änderung': 'Change', 'Alter Wert': 'Old value', 'Neuer Wert': 'New value',
   'Rabatt': 'Discount', 'Endpreis': 'Final price', 'Preis': 'Price', 'Mehrwertsteuer': 'VAT', 'Bruttopreis': 'Price with tax', 'Nettopreis': 'Price without tax', 'Steuersatz': 'Tax rate',
-  'Trinkgeld teilen': 'Split the bill', 'Anteil je Person': 'Share per person', 'Trinkgeld': 'Tip', 'Personen': 'People', 'Dreisatz': 'Rule of three', 'Zweiter Wert': 'Second value', 'Zweite Menge': 'Second amount', 'Erster Wert': 'First value', 'Erste Menge': 'First amount',
+  'Trinkgeld teilen': 'Split the bill', 'Anteil je Person': 'Share per person', 'Trinkgeld': 'Tip', 'Personen': 'People', 'Dreisatz': 'Rule of three', 'Menge': 'Amount', 'Wert dazu': 'Its value', 'Neue Menge': 'New amount',
   'Rechnungsbetrag': 'Bill', 'Zinsen': 'Interest', 'Kapital': 'Capital', 'Zinssatz pro Jahr': 'Interest rate per year', 'Laufzeit': 'Term', 'Zinseszins': 'Compound interest', 'Endkapital': 'Final amount', 'Startkapital': 'Starting amount',
   'Sparplan': 'Savings plan', 'Endbetrag': 'Final sum', 'Monatliche Rate': 'Monthly payment', 'So viel kommt schon ohne Zinsen zusammen.': 'The payments alone already add up to that much.', 'Einzahlung am Ende jedes Monats, Zinsen monatlich.': 'Payment at the end of each month, interest added monthly.',
   'Kreditrate': 'Loan payment', 'Kreditbetrag': 'Loan amount', 'Alle Raten zusammen ergeben nicht mehr als den Kredit.': 'All payments together are not more than the loan.', 'Die Rate deckt nicht einmal die Zinsen, der Kredit wird nie abbezahlt.': 'The payment does not even cover the interest, the loan is never paid off.',
   'Gleiche Rate jeden Monat, sie enthält Zinsen und Tilgung.': 'The same payment every month, it covers interest and repayment.',
-  'Verbrauch': 'Fuel use', 'Kraftstoff': 'Fuel', 'Strecke': 'Distance', 'Spritkosten': 'Fuel cost', 'Kosten': 'Cost', 'Tempo und Zeit': 'Speed and time', 'Geschwindigkeit': 'Speed', 'Zeit': 'Time', 'Lauftempo': 'Running pace', 'Tempo': 'Pace', 'Stromkosten': 'Electricity cost', 'Leistung': 'Power',
+  'Spritverbrauch': 'Fuel needed', 'Verbrauch': 'Fuel use', 'Gewicht': 'Weight', 'Kraftstoff': 'Fuel', 'Strecke': 'Distance', 'Spritkosten': 'Fuel cost', 'Kosten': 'Cost', 'Tempo und Zeit': 'Speed and time', 'Geschwindigkeit': 'Speed', 'Zeit': 'Time', 'Lauftempo': 'Running pace', 'Tempo': 'Pace', 'Stromkosten': 'Electricity cost', 'Leistung': 'Power',
   'Body-Mass-Index': 'Body mass index', 'BMI': 'BMI', 'Masse': 'Mass', 'Körpergröße': 'Height of the person',
   // Formen
   'Kreisfläche': 'Area of a circle', 'Fläche': 'Area', 'Radius': 'Radius', 'Kreisumfang': 'Circumference', 'Umfang': 'Perimeter', 'Kreissektor': 'Circle sector', 'Winkel': 'Angle', 'Kreisbogen': 'Circle arc', 'Bogenlänge': 'Arc length', 'Kreisring': 'Ring',

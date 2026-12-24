@@ -13,7 +13,7 @@ import { EN, t } from '../../i18n';
 import { isExactDecimal } from '../result';
 import { toCalc } from '../act';
 import { useSoft } from '../soft';
-import { abc, angle, engine, env, persisted, say, sheet } from '../state';
+import { abc, angle, engine, env, mode, persisted, say, sheet } from '../state';
 import { onCommand, textField } from '../target';
 import { Tex } from '../Tex';
 import { Field, plain } from './parts';
@@ -40,6 +40,8 @@ const later = (go: () => void) => requestAnimationFrame(() => requestAnimationFr
 
 /** Leere Gruppe: Die Auswahl der Gruppen ist zu sehen. */
 const listed = (): Formula[] => (query.value !== null ? searchFormulas(query.value, EN) : data.value.group === 'recent' ? recent() : FORMULAS.filter((f) => f.group === data.value.group));
+/** Aus der Suche direkt in die Formel. */
+export function openFormula(id: string): void { open(formula(id)); mode.value = 'formulas'; }
 function open(f: Formula | undefined): void {
   if (!f) return;
   query.value = null;
@@ -112,6 +114,8 @@ function List() {
 const blank = (f: Formula): Entry => ({ values: {}, units: {}, find: f.quantities[0]!.id });
 const entryOf = (f: Formula): Entry => data.value.entries[f.id] ?? blank(f);
 const change = (f: Formula, part: Partial<Entry>) => set({ entries: { ...data.value.entries, [f.id]: { ...entryOf(f), ...part } } });
+/** Wie ein Satz: erst die Angaben, zuletzt, was herauskommt. */
+export const inOrder = (f: Formula): Quantity[] => [...f.quantities.slice(1), f.quantities[0]!];
 const unitIn = (e: Entry, q: Quantity) => e.units[q.id] ?? q.unit;
 /** Eine Zahl für ein Feld, mit dem eingestellten Dezimalzeichen. */
 const local = (text: string) => text.replace('.', numberFormat.value.decimal);
@@ -189,7 +193,7 @@ function solutions(s: State, key: string): Solution[] {
     return { value, latex: neat(forms.find((a) => a.approx && Math.abs(Number(a.approx[0]) - value) <= 1e-9 * Math.max(Math.abs(value), 1e-300))) };
   });
 }
-const use = ({ value, latex }: Solution) => toCalc(latex ?? toLatex(String(Number(value.toPrecision(15)))));
+const use = ({ value, latex }: Solution) => toCalc(latex && !isExactDecimal(latex) ? latex : toLatex(String(Number(value.toPrecision(15)))));
 
 function Sheet({ f }: { f: Formula }) {
   const root = useRef<HTMLDivElement>(null);
@@ -237,7 +241,7 @@ function Sheet({ f }: { f: Formula }) {
   useSoft([
     { label: t('Gesucht'), act: () => here && seek(here), on: !!here && here === goal, off: !here || (here === goal && s.empty.length === 1) },
     { label: t('Einheit'), act: () => here && turnUnit(here, 1), off: !here || unitsFor(here.unit).length < 2 },
-    { label: t('Einsetzen'), act: () => { const x = chosen(); if (x) use(x); }, off: !found.length },
+    { label: t('Ins Rechnen'), name: t('Ergebnis ins Rechnen übernehmen'), act: () => { const x = chosen(); if (x) use(x); }, off: !found.length },
     { label: t('Kopieren'), name: t('Ergebnis kopieren'), act: () => live.copy(), off: !found.length, more: true },
     { label: t('Beispiel'), name: t('Beispiel laden'), act: () => reset(Object.fromEntries(f.quantities.map((q) => [q.id, local(q.example)])), {}), more: true },
     { label: t('Leeren'), name: t('Alle Felder leeren'), act: () => reset({}), more: true },
@@ -299,7 +303,7 @@ function Sheet({ f }: { f: Formula }) {
         {done && (found.length ? (
           <span class="f-outs">
             {found.map((x, i) => (
-              <button type="button" class="f-out" key={i} data-n={i} title={t('Einsetzen')} onClick={() => use(x)}>
+              <button type="button" class="f-out" key={i} data-n={i} title={t('Ergebnis ins Rechnen übernehmen')} onClick={() => use(x)}>
                 {i > 0 && <small>{t('oder')}</small>}
                 {x.latex && !isExactDecimal(x.latex) && <span class="f-exact"><Tex>{`= ${x.latex}`}</Tex></span>}
                 {q.whole && !isWhole(x.value) && <small>{t('Aufgerundet: {n}', { n: approxText(near(Math.ceil(x.value))) })}</small>}
@@ -318,7 +322,7 @@ function Sheet({ f }: { f: Formula }) {
     <div class="view formulas f-sheet" ref={root}>
       <div class="rows">
         <Top f={f}>{GEOMETRY.has(f.id) && <Sketch f={f} v={shape ?? sample()} find={goal?.id} />}</Top>
-        {f.quantities.map(row)}
+        {inOrder(f).map(row)}
         {problem && s.empty.length !== 1 && <p class={`f-state${problem.mild ? ' mild' : ''}`} role="status">{problem.text}</p>}
         {hint.value && <Notes f={f} />}
       </div>

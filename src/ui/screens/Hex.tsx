@@ -70,8 +70,10 @@ export function Hex() {
     <div class={`view hex${w > 32 ? ' long' : ''}`}>
       {BASES.map(([base, name]) => {
         const text = now?.base === base ? now.text : formatBase(v, base, w, signed);
+        // 64 Binärziffern passen in keine Zeile: Solange man nicht hineinschreibt, stehen sie in zweien.
+        const halves = base === 2 && w === 64 && now?.base !== 2 ? [text.slice(0, 39), text.slice(40)] : null;
         return (
-          <label class={`base${now?.base === base && bad ? ' bad' : ''}`} key={base}>
+          <label class={`base${now?.base === base && bad ? ' bad' : ''}${halves ? ' two' : ''}`} key={base}>
             <span>{t(name)}</span>
             <input type="text" data-base={base} data-only={base === 16 ? 'hex' : 'number'} spellcheck={false} value={text} style={{ fontSize: `${fitText(text.length)}em` }}
               onFocus={(e) => { e.currentTarget.select(); hexKeys.value = base === 16; }}
@@ -84,6 +86,7 @@ export function Hex() {
                 bits.value = { ...bits.value, value: n === null ? before : n.toString() };
               }}
               onBlur={() => { typing.value = null; hexKeys.value = false; }} />
+            {halves && <span class="halves" aria-hidden="true">{halves.map((h, i) => <span key={i}>{h}</span>)}</span>}
           </label>
         );
       })}

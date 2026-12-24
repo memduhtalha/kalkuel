@@ -1,7 +1,8 @@
 name: Release
 
-# Builds the installer for a version tag and attaches it to a draft release.
-# The draft has to be checked and published by hand.
+# Builds the single program file for a version tag, signs it for the update function and
+# attaches it to a draft release. The draft has to be checked and published by hand.
+# Kalkül looks for the names kalkuel-<version>-x64.exe and .sig, see src-tauri/src/update.rs.
 on:
   push:
     tags: ['v*']
@@ -13,7 +14,7 @@ concurrency:
   group: release-${{ github.ref }}
 
 jobs:
-  installer:
+  program:
     runs-on: windows-latest
     timeout-minutes: 60
     permissions:
@@ -21,7 +22,7 @@ jobs:
     env:
       TAG: ${{ github.ref_name }}
     steps:
-      # No caches here, so nothing from earlier runs ends up in the installer.
+      # No caches here, so nothing from earlier runs ends up in the program.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -56,17 +57,21 @@ jobs:
         run: npm test
 
       # Also type-checks and builds the interface, see beforeBuildCommand in tauri.conf.json.
-      - name: Build the installer
-        run: npx tauri build --ci
+      - name: Build the program
+        run: npx tauri build --ci --no-bundle
 
-      - name: Checksums
+      - name: Sign and checksum
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.UPDATE_KEY_PASSWORD }}
         run: |
-          $built = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe)
-          if ($built.Count -ne 1) { throw "Expected one installer, found $($built.Count)" }
+          if (-not (Get-Content src-tauri/update.pub -Raw)) { throw 'src-tauri/update.pub is empty, so this version could never update itself' }
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw 'The secret UPDATE_KEY is missing' }
           New-Item -ItemType Directory release | Out-Null
-          # Plain ASCII name, because GitHub changes special characters in file names.
-          $name = "kalkuel-$($env:TAG.Substring(1))-x64-setup.exe"
-          Copy-Item $built[0].FullName "release/$name"
+          $name = "kalkuel-$($env:TAG.Substring(1))-x64.exe"
+          Copy-Item src-tauri/target/release/kalkuel.exe "release/$name"
+          npx tauri signer sign "release/$name"
+          if (-not (Test-Path "release/$name.sig")) { throw 'No signature was written' }
           $hash = (Get-FileHash "release/$name" -Algorithm SHA256).Hash.ToLower()
           Set-Content release/SHA256SUMS.txt "$hash  $name`n" -NoNewline -Encoding ascii
           Get-Content release/SHA256SUMS.txt
@@ -77,5 +82,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           $files = @(Get-ChildItem release -File | ForEach-Object FullName)
-          $notes = 'See CHANGELOG.md for the changes. The installer is not signed, so Windows may show a warning. SHA256SUMS.txt contains its checksum.'
+          $notes = 'See CHANGELOG.md for the changes. Download the .exe and start it, nothing has to be installed. Windows may show a warning, because the file has no Windows certificate. SHA256SUMS.txt contains its checksum.'
           gh release create $env:TAG $files --draft --verify-tag --title "Kalkül $($env:TAG.Substring(1))" --notes $notes

@@ -13,7 +13,7 @@ import { Ruler } from '../Ruler';
 import { niceStep } from '../scale';
 import { useWidth } from '../screens/parts';
 import { useSoft } from '../soft';
-import { engine, mode, say, screenTheme, sheet } from '../state';
+import { engine, mode, say, screenTheme, theme, sheet } from '../state';
 import { subject, type Subject } from '../subject';
 import { getField, insert, onCommand } from '../target';
 import { Tex } from '../Tex';
@@ -91,7 +91,7 @@ function Drawing({ paint, deps, label }: { paint: (g: CanvasRenderingContext2D, 
     const o = new ResizeObserver(draw);
     o.observe(c);
     return () => o.disconnect();
-  }, [...deps, screenTheme.value, numberFormat.value]);
+  }, [...deps, screenTheme.value, theme.value, numberFormat.value]);
   return <canvas class="drawing" ref={canvas} role="img" aria-label={label} />;
 }
 

@@ -25,7 +25,7 @@ export default {
   'Speicher M': 'Memory M', 'Lizenzen': 'Licenses',
   // Einstellungen
   'Allgemein': 'General', 'Sprache': 'Language', 'Winkel': 'Angle', 'Zahlen': 'Numbers', 'Dezimalzeichen': 'Decimal separator', 'Tausender trennen': 'Separate thousands', 'Aus': 'Off', 'An': 'On', 'Darstellung': 'Format', 'Nachkommastellen': 'Decimal places',
-  'Lautstärke': 'Volume', 'Klang': 'Sound', 'Weich': 'Soft', 'Knackig': 'Crisp', 'Tief': 'Deep', 'Aussehen': 'Appearance', 'Gehäuse': 'Case', 'Graphit': 'Graphite', 'Hell': 'Light', '3D-Neigung': '3D tilt', 'Immer im Vordergrund': 'Always on top',
+  'Lautstärke': 'Volume', 'Klang': 'Sound', 'Weich': 'Soft', 'Knackig': 'Crisp', 'Tief': 'Deep', 'Aussehen': 'Appearance', 'Gehäuse': 'Case', 'Graphit': 'Graphite', 'Hell': 'Light', 'Immer im Vordergrund': 'Always on top',
   'Deine Daten': 'Your data', 'Sicherung': 'Backup', 'Sicherung gespeichert': 'Backup saved', 'Speichern': 'Save', 'Laden': 'Load',
   'Das ist keine Sicherung von Kalkül': 'This is not a Kalkül backup', 'Die Sicherung ersetzt alles, was jetzt gespeichert ist.': 'The backup replaces everything that is stored now.', 'Alles zurücksetzen': 'Reset everything', 'Zurücksetzen': 'Reset',
   'Verlauf, Variablen, Listen und Einstellungen werden gelöscht. Das geht nicht rückgängig.': 'History, variables, lists and settings will be deleted. This cannot be undone.', 'Abbrechen': 'Cancel', 'Fortfahren': 'Continue',

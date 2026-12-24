@@ -16,7 +16,7 @@ import { focusStop } from '../nav';
 import { Line } from '../kit';
 import { MathInput, readLatex } from '../MathInput';
 import { type Soft, type SoftKeys, useSoft } from '../soft';
-import { angle, engine, engineState, env, functions, persisted, say, screenTheme, sheet, tilt } from '../state';
+import { angle, engine, engineState, env, functions, persisted, say, screenTheme, sheet, theme } from '../state';
 import { subject } from '../subject';
 import { getField, onCommand, setField, textField } from '../target';
 import { Tex } from '../Tex';
@@ -43,8 +43,8 @@ const filter = signal<'all' | 'zero' | 'peak' | 'inflection' | 'cross'>('all');
 const points = signal<Mark[]>([]);
 
 /** Die Regler. Was gerade läuft, wird erst nach einer Pause gespeichert. */
-const knobs = signal<Record<string, Knob>>(setup.peek().knobs);
-const knob = (n: string): Knob => knobs.value[n] ?? { v: 1, r: 5 };
+export const knobs = signal<Record<string, Knob>>(setup.peek().knobs);
+export const knob = (n: string): Knob => knobs.value[n] ?? { v: 1, r: 5 };
 const live: Record<string, number> = {};
 let saving = 0;
 effect(() => {
@@ -68,7 +68,7 @@ function tick(v: number): string {
 
 const SERIES = new Set(['int', 'diff', 'sum', 'prod', 'lim']);
 /** Freie Buchstaben: kleine und noch nicht belegte große. Sie werden zu Reglern. */
-function letters(e: Expr, out = new Set<string>()): Set<string> {
+export function letters(e: Expr, out = new Set<string>()): Set<string> {
   if (e.t === 'sym' && e.n !== 'x') out.add(e.n);
   else if (e.t === 'var' && !env.value.vars[e.n]) out.add(e.n);
   for (const v of Object.values(e)) for (const x of Array.isArray(v) ? v : [v]) if (x && typeof x === 'object') letters(x as Expr, out);
@@ -166,6 +166,33 @@ function hatch(ctx: CanvasRenderingContext2D, shape: Path2D, size: Size, color: 
   ctx.restore();
 }
 
+/** Die Terme, wie sie zuletzt fertig gezeichnet waren. */
+let drawn: string[] = functions.peek();
+const incoming = new Set<string>();
+/** Aus Rechnen oder Lösen: Dieser Term soll gleich gewählt und ganz im Bild sein, auch wenn er schon da war. */
+export const arrive = (term: string): void => { incoming.add(term); };
+/** Nummern der Funktionen, die von außen neu dazukamen. */
+export function arrivals(all: string[], before: string[], sent: ReadonlySet<string>): number[] {
+  const pick = (test: (f: string) => boolean) => all.flatMap((f, i) => (f.trim() && test(f) ? [i] : []));
+  const asked = pick((f) => sent.has(f));
+  return asked.length ? asked : pick((f) => !before.includes(f));
+}
+
+/** Beide Seiten einer Gleichung: Es geht um die Schnittpunkte, nicht um die Nullstellen der einzelnen Seiten. null: es gibt keine. */
+export function around(f: F, g: F): { x0: number; x1: number; y0: number; y1: number } | null {
+  const wide = fit([(x) => f(x) - g(x)], 1);
+  const at = marks([f, g], wide.x0, wide.x1).filter((m) => m.kind === 'cross');
+  if (!at.length) return null;
+  const [l, r] = [Math.min(...at.map((m) => m.x)), Math.max(...at.map((m) => m.x))];
+  const pad = r > l ? (r - l) * 0.35 : Math.max(3, Math.abs(l) * 0.6);
+  // Zwischen den Schnittpunkten soll alles zu sehen sein, außer es läuft dort ins Unendliche.
+  const inner = [f, g].flatMap((k) => Array.from({ length: 81 }, (_, i) => k(l + ((r - l) * i) / 80))).filter(Number.isFinite).sort((a, b) => a - b);
+  const ys = [0, ...at.map((m) => m.y), ...inner.slice(Math.ceil(inner.length * 0.02), Math.floor(inner.length * 0.98) || 1)];
+  const [lo, hi] = [Math.min(...ys), Math.max(...ys)];
+  const high = (hi - lo || 4) * 0.25;
+  return { x0: l - pad, x1: r + pad, y0: lo - high, y1: hi + high };
+}
+
 const fitted = (curves: Curve[], size: Size, top: number) => framed(fit(curves.filter((k) => !k.derived).map((k) => k.f), size.w / (size.h - top)), size, top);
 
 function mount(c: HTMLCanvasElement): () => void {
@@ -178,6 +205,11 @@ function mount(c: HTMLCanvasElement): () => void {
   let paths: { stamp: string; parts: [number, number][][][] } = { stamp: '', parts: [] };
   /** Welche Kurven sich gerade von links nach rechts zeichnen (null: alle) und seit wann. */
   let drawing: { bases: number[] | null; since: number } | null = { bases: null, since: 0 };
+  const guests = arrivals(functions.peek(), drawn, incoming);
+  incoming.clear();
+  /** Der Neuzugang, solange die Haarlinie noch nicht auf ihm steht. */
+  let guest = model.peek().curves.findIndex((k) => k.base === guests[0] && !k.derived);
+  if (guest >= 0) { goal = now = null; trace.value = { curve: guest, x: 0, at: null }; }
 
   const paint = (to: CanvasRenderingContext2D, reveal: number, bases: number[] | null) => {
     const g = to;
@@ -327,6 +359,13 @@ function mount(c: HTMLCanvasElement): () => void {
   const find = () => {
     if (!goal) return;
     points.value = search(toWorld(goal, size, 0, 0).x, toWorld(goal, size, size.w, 0).x);
+    if (guest >= 0) {
+      const mine = points.peek().filter((m) => on(m, guest));
+      const first = (guests.length > 1 && mine.find((m) => m.kind === 'cross')) || (mine.find((m) => m.kind === 'zero') ?? mine.find((m) => m.kind === 'max' || m.kind === 'min'));
+      if (first) trace.value = { curve: guest, x: first.x, at: first };
+      guest = -1;
+      return;
+    }
     const { x, at } = trace.peek();
     const same = at ?? markAt(index(), x);
     if (same !== at) trace.value = { ...trace.peek(), at: same };
@@ -377,11 +416,14 @@ function mount(c: HTMLCanvasElement): () => void {
     const css = c.getBoundingClientRect();
     // Genau ein Bildpunkt je Gerätepixel, sonst wird der Graph unscharf.
     const exact = (measured: number | undefined, want: number) => (measured && Math.abs(measured - want) <= 1 ? measured : Math.round(want));
-    c.width = exact(box?.inlineSize, (tilt.value ? size.w : css.width) * devicePixelRatio);
-    c.height = exact(box?.blockSize, (tilt.value ? size.h : css.height) * devicePixelRatio);
+    c.width = exact(box?.inlineSize, css.width * devicePixelRatio);
+    c.height = exact(box?.blockSize, css.height * devicePixelRatio);
     if (!goal) {
-      const { curves } = model.peek();
-      goal = curves.length ? fitted(curves, size, top()) : home(size);
+      const { curves: all } = model.peek();
+      const curves = guest >= 0 ? all.filter((k) => guests.includes(k.base)) : all;
+      const pair = guest >= 0 && guests.length === 2 ? curves.filter((k) => !k.derived) : [];
+      const crossing = pair.length === 2 ? around(pair[0]!.f, pair[1]!.f) : null;
+      goal = crossing ? framed(crossing, size, top()) : curves.length ? fitted(curves, size, top()) : home(size);
     }
     now ??= goal;
     cancelAnimationFrame(frame);
@@ -397,10 +439,9 @@ function mount(c: HTMLCanvasElement): () => void {
     if (points.peek().length) points.value = [];
     version++; schedule(); later();
   });
-  const stopCursor = effect(() => { void trace.value; void bounds.value; void points.value; void view.value; void setup.value; void screenTheme.value; void numberFormat.value; schedule(); });
+  const stopCursor = effect(() => { void trace.value; void bounds.value; void points.value; void view.value; void setup.value; void screenTheme.value; void theme.value; void numberFormat.value; schedule(); });
 
   const local = (e: MouseEvent) => {
-    if (tilt.value) return { px: e.offsetX, py: e.offsetY };
     const r = c.getBoundingClientRect();
     return { px: e.clientX - r.left, py: e.clientY - r.top };
   };
@@ -533,17 +574,17 @@ function showTerm(base: number): void {
   const seen = Array.from({ length: 60 }, (_, k) => toWorld(goal!, size, ((k + 0.5) / 60) * size.w, 0).x).filter((x) => { const { py } = toPixel(goal!, size, x, curves[i]!.f(x)); return py > 0 && py < size.h; });
   if (seen.length < 3) fitAll(false);
 }
-/** Die Terme, wie sie zuletzt fertig gezeichnet waren. */
-let drawn: string[] = [];
 let finishedAt = 0;
 /** Eingabe beenden: Was neu ist, kommt ins Bild und zeichnet sich einmal. */
 function finish(): void {
   const all = functions.peek();
   const fresh = all.flatMap((f, i) => (f.trim() && f !== drawn[i] ? [i] : []));
+  const first = drawn.every((f) => !f.trim());
   drawn = all;
   finishedAt = performance.now();
   view.value = 'main';
   if (!fresh.length) return;
+  if (first) fitAll(false);
   showTerm(fresh.at(-1)!);
   stage?.draw(fresh);
 }
@@ -878,7 +919,7 @@ export function Graph() {
   const { derive, shade } = setup.value;
 
   useEffect(() => mount(canvas.current!), []);
-  useEffect(() => { drawn = functions.peek(); if (drawn.every((f) => !f.trim())) [row.value, view.value] = [0, 'input']; return () => { running.value = null; typing.value = null; view.value = 'main'; }; }, []);
+  useEffect(() => { if (!functions.peek().length) functions.value = ['']; drawn = functions.peek(); if (drawn.every((f) => !f.trim())) [row.value, view.value] = [0, 'input']; return () => { running.value = null; typing.value = null; view.value = 'main'; }; }, []);
   // Der Cursor steht in jeder Ansicht dort, wo ihre Tasten wirken.
   useEffect(() => {
     if (sheet.value) return;

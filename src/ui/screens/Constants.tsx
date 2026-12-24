@@ -59,7 +59,7 @@ function List() {
   useLanding(() => box.current?.focus());
   useVisible(root, c?.id);
   useSoft([
-    { label: t('Einsetzen'), act: use, off: !c }, { label: t('Kopieren'), act: () => { if (c) copyText(plain(c)); }, off: !c },
+    { label: t('Ins Rechnen'), act: use, off: !c }, { label: t('Kopieren'), act: () => { if (c) copyText(plain(c)); }, off: !c },
     groupKey(), { label: t('Genauigkeit'), act: () => { precise.value = !precise.value; }, on: precise.value },
   ]);
 

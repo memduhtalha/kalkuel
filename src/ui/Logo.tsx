@@ -1,0 +1,2 @@
+/** `id` unterscheidet den Farbverlauf, wenn das Zeichen zweimal zu sehen ist. */
+export const Logo = ({ id = 'lg' }: { id?: string }) => <svg viewBox="0 0 28 28" aria-hidden="true"><defs><linearGradient id={id} x2=".6" y2="1"><stop stop-color="#ffd674" /><stop offset="1" stop-color="#e2552f" /></linearGradient></defs><path fill={`url(#${id})`} d="M7 4h4l9 20h-4.600L11.600 15 7.400 24H3l6.600-13.400L8.400 8H7z" /></svg>;

@@ -3,7 +3,7 @@ import type { Action, Command } from './keys';
 import { moveRight, resetTyping } from './field';
 import { localLatex, numberFormat } from '../core/format';
 import { t as tr } from '../i18n';
-import { ans, mode, say, sheet } from './state';
+import { ans, fresh, mode, running, say, sheet } from './state';
 
 /** Das Formelfeld, in das die Tasten schreiben, solange kein anderes Textfeld den Fokus hat. */
 let field: MathfieldElement | null = null;
@@ -58,7 +58,11 @@ function moveLine(t: TextField, step: 1 | -1): void {
 /** Funktionsnamen, Dezimalzeichen und Trennzeichen so, wie sie gerade eingestellt sind. */
 const local = (tex: string) => (tex === ',' ? numberFormat.value.decimal : localLatex(tex.replace(/\\operatorname\{(\w+)\}/g, (_, n: string) => `\\operatorname{${tr(n)}}`)));
 
-export const continues = (value: string) => value === '' && mode.value === 'calc' && ans.value !== null;
+export const continues = (value: string) => value === '' && mode.value === 'calc' && (ans.value !== null || running.value.length > 0);
+/** Wann zuletzt auf der PC-Tastatur getippt wurde. */
+export const typedAt = { value: -1e9 };
+/** Fängt Ziffern ab, bevor sie ins Feld kommen; true heißt erledigt. */
+export const capture: { value: ((c: string) => boolean) | null } = { value: null };
 
 /** `typed`: kommt von der PC-Tastatur, offene Klammern und Kästchen bleiben gemerkt. */
 export function insert(a: Extract<Action, { tex: string }>, typed = false): void {
@@ -77,8 +81,11 @@ export function insert(a: Extract<Action, { tex: string }>, typed = false): void
   if (!f) return;
   f.focus();
   if (!typed) resetTyping();
-  let { tex } = a;
+  // Dehnbare Klammern gehören zusammen; bei einfachen hielte MathLive die nächste getippte ) für ihre.
+  let tex = a.tex.replace('(#0)', '\\left(#0\\right)');
   // Mit leerem Feld geht es wie bei jedem Taschenrechner mit dem letzten Ergebnis weiter.
+  if (capture.value?.(a.tex)) return;
+  if (continues(f.value) && (fresh.value ? /^-$/ : /^$/).test(tex)) f.insert('\\mathrm{Ans}', { format: 'latex', selectionMode: 'after' });
   if (continues(f.value) && /^(\\cdot|\\div|\+|#@|!|\\%)/.test(tex)) f.insert('\\mathrm{Ans}', { format: 'latex', selectionMode: 'after' });
   // Steht die ganze Zahl schon da, fehlt nur noch der Bruch.
   if (tex.startsWith('#?\\!') && /\d$/.test(f.getValue(f.position - 1, f.position))) tex = tex.slice(2);

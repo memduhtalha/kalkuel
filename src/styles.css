@@ -38,9 +38,6 @@ button:disabled{opacity:.5;cursor:default}
 .face{height:100%;border-radius:var(--ri);color:var(--face-ink);padding:.3em 1em 1.2em;display:flex;flex-direction:column;gap:.4em;
   background:url(./assets/grain.svg),radial-gradient(34em 24em at 22% 0,rgba(255,255,255,.14),transparent 70%),linear-gradient(168deg,var(--face1),var(--face2));
   box-shadow:0 0 0 var(--rim) rgba(0,0,0,.55),inset 0 var(--rim) 0 var(--lip),inset 0 -.2em .4em rgba(0,0,0,.3)}
-.tilt{perspective:1700px;height:100%}
-.tilt .device{transform-style:preserve-3d;transform:rotateX(var(--rx,5deg)) rotateY(var(--ry,-9deg)) scale(.95);transition:transform .15s ease-out}
-.layer{position:absolute;inset:0;border-radius:var(--r);background:linear-gradient(100deg,var(--side1),var(--side2));transform:translateZ(calc(var(--i)*-1.6px))}
 
 .top{display:flex;align-items:center;justify-content:space-between;padding:0 .3em;height:2.2em;flex:none}
 .brand{display:flex;align-items:center;gap:.45em;font-family:var(--label);pointer-events:none}
@@ -160,7 +157,8 @@ math-field::part(menu-toggle),math-field::part(virtual-keyboard-toggle){display:
 /* Eingaben: eine Grundlinie statt eines Kastens */
 .math-input{position:relative;min-width:0;border-bottom:var(--px) solid var(--line)}
 .math-input:focus-within{border-color:var(--hot);box-shadow:0 var(--px) 0 var(--hot)}
-.hint{position:absolute;left:.6em;top:0;bottom:0;display:flex;align-items:center;color:var(--soft);pointer-events:none;white-space:nowrap}
+/* Gleiche Schrift wie das Feld, damit der Cursor immer knapp vor dem Hinweis steht */
+.hint{position:absolute;left:calc(.75em + 3px);top:0;bottom:0;display:flex;align-items:center;font-size:1.28em;color:var(--soft);pointer-events:none;white-space:nowrap}.hint>span{font-size:.75em}
 .view input,.sheet input[type=text]{border:0;border-bottom:var(--px) solid var(--soft);background:none;border-radius:0;padding:.3em .4em;min-width:0;user-select:text;caret-color:var(--hot);color:var(--ink)}
 .view input:focus,.sheet input[type=text]:focus{background:var(--tint);border-color:var(--hot);box-shadow:0 var(--px) 0 var(--hot)}
 .view input[aria-invalid]{border-color:var(--warn);color:var(--warn)}
@@ -203,3 +201,5 @@ dl{margin:0;padding:.5em .7em;display:grid;grid-template-columns:auto minmax(0,1
 @keyframes collapse{to{scale:1 .01;filter:brightness(2.5)}}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation-duration:.01ms!important}.spin{animation-duration:3s!important}}
+/* Hinweis auf eine neue Version, sonst ist der Platz leer */
+.fresh-tag{margin-left:auto;margin-right:.6em;padding:.2em .7em;border-radius:1em;font-size:.8em;background:var(--mark);color:var(--paper);animation:in .25s ease-out}
