@@ -74,5 +74,6 @@ test('stimmt bei jeder Formel und jeder Größe mit der schnellen Rechnung über
   expect(wrong).toEqual([]);
   // Vier Größen haben keine geschlossene Form, die übrigen hier nur Brüche mit Dutzenden Stellen.
   expect([...new Set(missing)].sort()).toEqual(['geometricsum.q', 'loan.K', 'loan.R', 'loan.p', 'pendulum.l', 'polygon.n', 'ppi.h', 'ppi.w', 'savings.E', 'savings.R', 'savings.p']);
-  expect(slowest).toBeLessThan(1500);
+  // Findet Formeln, die hängen bleiben. Der Rechner bei GitHub braucht für die langsamste gut 2 s.
+  expect(slowest).toBeLessThan(5000);
 }, 120_000);
