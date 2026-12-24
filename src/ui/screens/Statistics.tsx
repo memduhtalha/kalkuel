@@ -8,7 +8,7 @@ import { parseTable, readValue } from '../../core/values';
 import { t } from '../../i18n';
 import { Line } from '../kit';
 import { focusStop, moveFocus } from '../nav';
-import { type SoftKeys, useSoft } from '../soft';
+import { type Soft, type SoftKeys, useSoft } from '../soft';
 import { functions, mode, persisted, say } from '../state';
 import { editCommand, onCommand, textField } from '../target';
 import { Tex } from '../Tex';
@@ -21,11 +21,9 @@ interface Data { rows: Row[]; two: boolean; freq: boolean }
 type Tab = 'data' | 'sum' | 'fit' | 'dist';
 
 const data = persisted<Data>('stats', { rows: [], two: false, freq: false });
-const view = persisted('stats.view', { tab: 'data' as Tab, column: 0 as 0 | 1, method: 'halves' as QuartileMethod, model: 'lin' as Model, at: '' });
+const view = persisted('stats.view', { tab: 'data' as Tab, column: 0 as 0 | 1, method: 'halves' as QuartileMethod, model: 'lin' as Model, at: '', chart: false });
 const patch = (p: Partial<typeof view.value>) => (view.value = { ...view.value, ...p });
 const MAX_DATA = 10_000;
-/** Zweite Seite der Funktionstasten bei den Daten */
-const more = signal(false);
 /** Zeile unter dem Diagramm, die der Cursor hat; das Diagramm zeigt sie. */
 const spot = signal('');
 
@@ -48,9 +46,6 @@ function travel(back: boolean): void {
 }
 
 const later = (f: () => void) => requestAnimationFrame(() => requestAnimationFrame(f));
-
-/** Nächstes Spaltenbild: x, x und y, x mit Anzahl, alle drei. */
-export const nextColumns = ({ two, freq }: { two: boolean; freq: boolean }) => (two ? { two: false, freq: !freq } : { two: true, freq });
 
 /** Zahl um einen Schritt verstellen; sie rastet auf Vielfache des Schritts ein. */
 export function nudge(text: string, step: number, by: 1 | -1, { min = -Infinity, max = Infinity, start = 0 } = {}): string {
@@ -249,12 +244,12 @@ function span(dist: Dist, v: number[]): [number, number] {
 /* ---------- Zeilen unter dem Diagramm ---------- */
 
 /** Berechneter Wert: OK setzt ihn ins Rechenfeld ein. */
-const Fact = ({ name, v, id, count }: { name: string; v: number; id: string; count?: boolean }) => (
-  <div onFocusCapture={() => { spot.value = id; }}><Line onClick={() => valueToCalc(v)} end={<Num v={v} count={count} />}>{name}</Line></div>
+const Fact = ({ name, side, v, id, count, lead }: { name: string; side?: string; v: number; id: string; count?: boolean; lead?: boolean }) => (
+  <div class={lead ? 'lead' : undefined} onFocusCapture={() => { spot.value = id; }}><Line onClick={() => valueToCalc(v)} end={<Num v={v} count={count} />}>{name}{side && <small>{side}</small>}</Line></div>
 );
 /** Eingabe: Ziffern schreiben hinein, ←/→ verstellt den Wert. */
-const Ask = ({ name, id, children, end }: { name: string; id: string; children: ComponentChildren; end?: ComponentChildren }) => (
-  <label class={`line ask-row${spot.value === id ? ' on' : ''}`} onFocusCapture={(e) => { spot.value = id; e.currentTarget.scrollIntoView({ block: 'nearest' }); }}><span class="start">{name}</span><span class="turn">{children}</span>{end}</label>
+const Ask = ({ name, id, children }: { name: string; id: string; children: ComponentChildren }) => (
+  <label class={`line ask-row${spot.value === id ? ' on' : ''}`} onFocusCapture={(e) => { spot.value = id; e.currentTarget.scrollIntoView({ block: 'nearest' }); }}><span class="start">{name}</span><span class="turn">{children}</span></label>
 );
 /** Tasten für eine Ansicht mit solchen Zeilen. `turn` verstellt die Zeile mit dem Cursor; false: hier gibt es nichts zu verstellen. */
 function useRows(turn: (by: 1 | -1) => false | void): void {
@@ -317,13 +312,12 @@ function dropRow(): void {
   later(() => go(Math.min(r, data.value.rows.length), c));
 }
 const clearAll = () => { change({ rows: [] }); say(t('Geleert, ↶ holt alles zurück')); later(() => go(0, 0)); };
-const switchColumns = () => {
+/** Blendet y oder die Anzahl ein oder aus. Kam eine Spalte dazu, geht es dort oben weiter. */
+const toggleColumn = (key: 'two' | 'freq') => {
   const at = here() ?? [data.value.rows.length, 0];
-  const c = columns(data.value).at(-1)!;
-  change(nextColumns(data.value));
-  const now = columns(data.value);
-  // Kam eine Spalte dazu, geht es dort oben weiter.
-  later(() => (now.at(-1)! > c && data.value.rows.length ? go(0, now.at(-1)!) : go(at[0], now.includes(at[1]) ? at[1] : 0)));
+  const c = key === 'two' ? 1 : 2;
+  change({ [key]: !data.value[key] });
+  later(() => (data.value[key] && data.value.rows.length ? go(0, c) : go(at[0], columns(data.value).includes(at[1]) ? at[1] : 0)));
 };
 
 /** Übernimmt eine eingefügte Spalte oder Tabelle ab der Zelle mit dem Fokus. false: der Browser soll selbst einfügen. */
@@ -392,7 +386,7 @@ function Cells({ n }: { n: Numbers }) {
       undo: () => { travel(true); later(() => { if (!here()) go(data.value.rows.length, 0); }); }, redo: () => travel(false),
       clear: () => { if (textField()) editCommand('clear'); else go(data.value.rows.length, 0); },
     });
-    return () => { document.removeEventListener('paste', onPaste); off(); more.value = false; };
+    return () => { document.removeEventListener('paste', onPaste); off(); };
   }, []);
   const { rows, two } = data.value;
   const cols = columns(data.value);
@@ -407,7 +401,7 @@ function Cells({ n }: { n: Numbers }) {
   };
   return (
     <div class="cells" style={{ '--cols': cols.length }} onKeyDown={keys}>
-      <div class="cell-head" aria-hidden="true"><span />{cols.map((c) => <b key={c}>{NAMES[c]}</b>)}</div>
+      {cols.length > 1 && <div class="cell-head" aria-hidden="true"><span />{cols.map((c) => <b key={c}>{NAMES[c]}</b>)}</div>}
       <div class="cell-list" ref={list} onScroll={measure}>
         <div style={{ height: `${from * seen.row}px` }} />
         {Array.from({ length: to - from }, (_, i) => {
@@ -418,17 +412,16 @@ function Cells({ n }: { n: Numbers }) {
               <small aria-hidden="true">{r + 1}</small>
               {cols.map((c) => (
                 <Field key={c} id={`${r},${c}`} value={row?.[c] ?? ''} label={t('Zeile {n}, {name}', { n: r + 1, name: NAMES[c]! })} bad={!!row && Number.isNaN(cell(row[c]!, c))}
-                  placeholder={c === 2 && row ? '1' : undefined} onInput={(v) => write(r, c, v)} />
+                  placeholder={c === 2 && row ? '1' : !rows.length && c === 0 ? t('Zahl') : undefined} onInput={(v) => write(r, c, v)} />
               ))}
             </div>
           );
         })}
         <div style={{ height: `${(total - to) * seen.row}px` }} />
-        {!rows.length && <p class="note">{t('Zahl tippen, OK geht weiter. Ein Beispiel gibt es unter Mehr.')}</p>}
       </div>
       <div class={`tally${n.bad ? ' bad' : ''}`} role="status">
         {n.bad ? (n.bad.c === 2 ? t('Zeile {n}: Die Anzahl muss eine ganze Zahl ab 0 sein.', { n: n.bad.row + 1 }) : t('Zeile {n}: „{text}“ ist keine Zahl und zählt nicht mit.', { n: n.bad.row + 1, text: n.bad.text }))
-          : s && <><span>n = <Num v={s.n} count /></span><span>{t('Mittelwert')} {two && 'x '}<b><Num v={s.mean} /></b></span></>}
+          : s && <><span>{t(s.n === 1 ? '{n} Wert' : '{n} Werte', { n: short(s.n) })}</span><span>{t('Mittelwert')}{two && ' x'}<b><Num v={s.mean} /></b></span></>}
       </div>
     </div>
   );
@@ -436,46 +429,49 @@ function Cells({ n }: { n: Numbers }) {
 
 /* ---------- Kennzahlen ---------- */
 
+const show = (tab: Tab) => { spot.value = ''; patch({ tab }); };
+/** Leere Ansicht: ein kurzer Satz und die Zeile, die weiterhilft. */
+const Missing = ({ text, go: name, act }: { text: string; go: string; act: () => void }) => (
+  <div class="missing st-rows"><p>{text}</p><Line onClick={act}>{name}</Line></div>
+);
+
 function Facts({ n }: { n: Numbers }) {
-  const { method } = view.value;
+  const { method, chart } = view.value;
   const { two } = data.value;
   const col = two ? view.value.column : 0;
   const { v, w } = n.one[col];
   const s = useMemo(() => summary(v, w, method), [v, w, method]);
   useRows(() => false);
-  if (!s) return <p class="empty">{n.one[0].v.length ? t('In dieser Spalte steht noch keine Zahl.') : t('Noch keine Daten. F1 führt zur Eingabe.')}</p>;
-  const l = col ? 'y' : 'x';
+  if (!s) return <Missing text={col && n.one[0].v.length ? t('In dieser Spalte steht noch keine Zahl.') : t('Noch keine Daten')} go={t('Zahlen eingeben')} act={() => show('data')} />;
   const around = (d: number) => [s.mean - d, s.mean + d];
   const marks: Record<string, number[]> = { mean: [s.mean], median: [s.median], sdS: around(s.sdS), sdP: around(s.sdP), min: [s.min], q1: [s.q1], q3: [s.q3], max: [s.max], range: [s.min, s.max], ...Object.fromEntries(s.modes.map((m, i) => [`mode${i}`, [m]])) };
+  const [sample, whole] = [t('Stichprobe'), t('Gesamtheit')];
   return (
-    <>
+    <div class={`facts${chart ? ' charted' : ''}`}>
       <Spread s={s} values={v} counts={w} mark={(marks[spot.value] ?? []).filter(Number.isFinite)} />
       <div class="st-rows">
-        <Fact id="mean" name={`${t('Mittelwert')} ${l}\u0304`} v={s.mean} />
+        <Fact lead id="mean" name={t('Mittelwert')} side={two ? 'xy'[col] : undefined} v={s.mean} />
         <Fact id="median" name={t('Median')} v={s.median} />
-        <Fact id="sdS" name={`${t('Standardabw.')} s (n − 1)`} v={s.sdS} />
-        <Fact id="sdP" name={`${t('Standardabw.')} σ (n)`} v={s.sdP} />
-        <Fact id="n" name={t('Anzahl n')} v={s.n} count />
-        <Fact id="sum" name={`${t('Summe')} Σ${l}`} v={s.sum} />
-        <Fact id="min" name={t('Minimum')} v={s.min} />
-        <Fact id="q1" name={`${t('Unteres Quartil')} Q₁`} v={s.q1} />
-        <Fact id="q3" name={`${t('Oberes Quartil')} Q₃`} v={s.q3} />
-        <Fact id="max" name={t('Maximum')} v={s.max} />
+        <Fact id="sdS" name={t('Standardabweichung')} side="s" v={s.sdS} />
+        <Fact id="n" name={t('Anzahl')} v={s.n} count />
+        <Fact id="sum" name={t('Summe')} v={s.sum} />
+        <Fact id="min" name={t('Kleinster Wert')} v={s.min} />
+        <Fact id="max" name={t('Größter Wert')} v={s.max} />
         <Fact id="range" name={t('Spannweite')} v={s.range} />
-        {s.modes.slice(0, 4).map((m, i) => <Fact key={m} id={`mode${i}`} name={t('Modus')} v={m} />)}
-        <Fact id="varS" name={`${t('Varianz')} s² (n − 1)`} v={s.varS} />
-        <Fact id="varP" name={`${t('Varianz')} σ² (n)`} v={s.varP} />
-        <p class="note">{!s.modes.length ? `${t('Modus')}: ${t('keiner')}. ` : s.modes.length > 4 && `${t('Modus')}: ${t('und {n} weitere', { n: s.modes.length - 4 })}. `}
-          {method === 'halves' ? t('Quartile: Median der unteren und oberen Hälfte, ohne den mittleren Wert (wie viele Taschenrechner).') : t('Quartile: wie QUARTILE.INKL in Excel.')}</p>
+        {s.modes.slice(0, 4).map((m, i) => <Fact key={m} id={`mode${i}`} name={t('Häufigster Wert')} side={i === 3 && s.modes.length > 4 ? t('und {n} weitere', { n: s.modes.length - 4 }) : undefined} v={m} />)}
+        <Fact id="q1" name={t('Unteres Quartil')} side="Q₁" v={s.q1} />
+        <Fact id="q3" name={t('Oberes Quartil')} side="Q₃" v={s.q3} />
+        <Fact id="varS" name={t('Varianz')} side={`s², ${sample}`} v={s.varS} />
+        <Fact id="sdP" name={t('Standardabweichung')} side={`σ, ${whole}`} v={s.sdP} />
+        <Fact id="varP" name={t('Varianz')} side={`σ², ${whole}`} v={s.varP} />
       </div>
-    </>
+    </div>
   );
 }
 
 /* ---------- Regression ---------- */
 
 const MODELS: [Model, string][] = [['lin', 'Linear'], ['quad', 'Quadratisch'], ['exp', 'Exponentiell'], ['pow', 'Potenz'], ['log', 'Logarithmisch']];
-const after = <T,>(list: T[], at: number) => list[(at + 1) % list.length]!;
 const WHY: Record<Exclude<FitProblem, 'few' | 'sameX'>, string> = {
   xPositive: 'Diese Kurve geht nur, wenn alle x größer als 0 sind.',
   yPositive: 'Diese Kurve geht nur, wenn alle y größer als 0 sind.',
@@ -503,15 +499,18 @@ function FitTab({ n }: { n: Numbers }) {
   const [low, high] = [x.reduce((a, b) => Math.min(a, b), Infinity), x.reduce((a, b) => Math.max(a, b), -Infinity)];
   const stepX = niceStep((high - low || 1) / 40);
   useRows((by) => { if (!x.length) return false; patch({ at: localize(nudge(at, stepX, by, { start: Number((Math.round((low + high) / 2 / stepX) * stepX).toPrecision(12)) })) }); });
-  if (!data.value.two || !x.length) return <p class="empty">{t('Eine Regression legt eine Kurve durch Wertepaare. Dafür braucht es zwei Spalten, x und y.')}</p>;
+  if (!data.value.two) return <Missing text={t('Eine Kurve braucht Paare aus x und y.')} go={t('Spalte y dazu')} act={() => { show('data'); later(() => toggleColumn('two')); }} />;
+  if (!x.length) return <Missing text={t('Eine Kurve braucht Paare aus x und y.')} go={t('Zahlen eingeben')} act={() => show('data')} />;
   const need = model === 'quad' ? 3 : 2;
   const value = at.trim() ? readValue(at) : null;
   const guess = f.ok && value?.ok ? f.at(value.value) : NaN;
+  // Wie bei Taschenrechnern üblich, gelten r und R² hier für die logarithmierten Werte.
+  const logs = model === 'exp' || model === 'pow' ? t('logarithmiert') : undefined;
   const outside = value?.ok && (value.value < low || value.value > high);
   return (
     <>
       <div class="law" role="status">
-        <small>{t(MODELS.find(([m]) => m === model)![1])}{f.ok && <span>R² <Num v={Number(f.r2.toPrecision(5))} /></span>}</small>
+        <small>{t(MODELS.find(([m]) => m === model)![1])}</small>
         {f.ok ? <Tex>{localLatex(`y=${equation(model, f.params, 5)}`)}</Tex>
           : <span class="why">{f.why === 'few' ? t('Dafür braucht es mindestens {n} Punkte.', { n: need }) : f.why === 'sameX' ? t('Dafür braucht es mindestens {n} verschiedene x-Werte.', { n: need }) : t(WHY[f.why])}</span>}
       </div>
@@ -519,17 +518,13 @@ function FitTab({ n }: { n: Numbers }) {
       <div class="st-rows">
         {f.ok && (
           <>
-            <Ask id="at" name="x =" end={<output>y ≈ <b>{value ? <Num v={guess} /> : '?'}</b></output>}><Field value={localize(at)} label={t('x für die Vorhersage')} placeholder="?" bad={!!value && !value.ok} onInput={(v) => patch({ at: v })} /></Ask>
+            <Ask id="at" name="x ="><Field value={localize(at)} label={t('x für die Vorhersage')} placeholder="?" bad={!!value && !value.ok} onInput={(v) => patch({ at: v })} /></Ask>
             {value?.ok && Number.isNaN(guess) && <p class="note">{t(WHY.xPositive)}</p>}
-            {outside && !Number.isNaN(guess) && <p class="note">{t('Dieses x liegt außerhalb der Daten, der Wert ist unsicher.')}</p>}
-            {value?.ok && !Number.isNaN(guess) && <Fact id="y" name={`y (${short(value.value)})`} v={guess} />}
+            {outside && !Number.isNaN(guess) && <p class="note">{t('Außerhalb der Daten, unsicher')}</p>}
+            {value?.ok && !Number.isNaN(guess) && <Fact lead id="y" name="y ≈" v={guess} />}
+            <Fact id="r2" name="R²" side={logs} v={f.r2} />
+            {f.r !== null && <Fact id="r" name="r" side={logs} v={f.r} />}
             {f.params.map((p, i) => <Fact key={i} id={`p${i}`} name={'abc'[i]!} v={p} />)}
-            {f.r !== null && <Fact id="r" name="r" v={f.r} />}
-            <Fact id="r2" name="R²" v={f.r2} />
-            <p class="note">
-              {Number.isNaN(f.r2) ? t('Alle y sind gleich, deshalb gibt es kein r.') : t('R² nahe 1 heißt: Die Kurve passt gut.')}
-              {(model === 'exp' || model === 'pow') && ` ${t('r und R² gelten für die logarithmierten Werte, wie bei Taschenrechnern üblich.')}`}
-            </p>
           </>
         )}
       </div>
@@ -554,10 +549,9 @@ const PARAM_RULE: Record<Param, string> = {
 const number = (s: string) => { const r = readValue(s); return r.ok ? r.value : NaN; };
 const inRange = (p: number) => p >= 0 && p <= 1;
 
-/** Nächste Verteilung. Wo nur ganze Zahlen vorkommen, rasten die Grenzen darauf ein. */
-function nextDist(): void {
-  const { dist, a, b } = chance.value;
-  const next = after(DISTS, DISTS.findIndex(([d]) => d === dist))[0];
+/** Wechselt die Verteilung. Wo nur ganze Zahlen vorkommen, rasten die Grenzen darauf ein. */
+function setDist(next: Dist): void {
+  const { a, b } = chance.value;
   const whole = (s: string) => { const v = Math.max(0, Math.round(number(s))); return Number.isFinite(v) ? String(v) : s; };
   spot.value = 'a';
   setChance(isDiscrete(next) ? { dist: next, a: whole(a), b: whole(b) } : { dist: next });
@@ -611,10 +605,10 @@ function DistTab() {
       </div>
       {!wrong && <Bell dist={dist} v={v} a={back ? -Infinity : from} b={back ? r!.x : to} hot={hot !== undefined && Number.isFinite(hot) ? hot : null} />}
       <div class="st-rows">
-        <Ask id="a" name={t('Untere Grenze a')}><Field value={localize(a)} label={t('Untere Grenze a')} bad={Number.isNaN(from)} onInput={(text) => setChance({ a: text })} /></Ask>
-        <Ask id="b" name={t('Obere Grenze b')}><Field value={localize(b)} label={t('Obere Grenze b')} bad={Number.isNaN(to)} onInput={(text) => setChance({ b: text })} /></Ask>
+        <Ask id="a" name={t('Von')}><Field value={localize(a)} label={t('Von')} bad={Number.isNaN(from)} onInput={(text) => setChance({ a: text })} /></Ask>
+        <Ask id="b" name={t('Bis')}><Field value={localize(b)} label={t('Bis')} bad={Number.isNaN(to)} onInput={(text) => setChance({ b: text })} /></Ask>
         {PARAMS[dist].map((name, i) => <Ask key={`${dist}${name}`} id={`=${name}`} name={t(PARAM_NAME[name])}><Field value={localize(params[dist][i]!)} label={t(PARAM_NAME[name])} bad={wrong === name} onInput={(text) => setParam(i, text)} /></Ask>)}
-        <Ask id="p" name={t('x suchen zu P(X ≤ x)')}><Field value={localize(p)} label={t('Wahrscheinlichkeit für das Quantil')} bad={!inRange(share)} onInput={(text) => setChance({ p: text })} /></Ask>
+        <Ask id="p" name={t('Grenze suchen zu P')}><Field value={localize(p)} label={t('Wahrscheinlichkeit für das Quantil')} bad={!inRange(share)} onInput={(text) => setChance({ p: text })} /></Ask>
         {r && <Fact id="lower" name={`P(X ≤ ${B})`} v={r.lower} />}
         {r && <Fact id="upper" name={`P(X ≥ ${B})`} v={r.upper} />}
         {r && <Fact id="point" name={discrete ? `P(X = ${B})` : `${t('Dichte')} f(${B})`} v={r.point} />}
@@ -625,22 +619,34 @@ function DistTab() {
 
 /* ---------- Bereich ---------- */
 
-const TABS: [Tab, string][] = [['data', 'Daten'], ['sum', 'Kennz.'], ['fit', 'Regress.'], ['dist', 'Verteil.']];
+const TABS: [Tab, string][] = [['data', 'Daten'], ['sum', 'Ergebnis'], ['fit', 'Kurve']];
 
 export function Statistics() {
-  const { tab, model, column, method } = view.value;
-  const { rows, two } = data.value;
+  const { tab, model, column, method, chart } = view.value;
+  const { rows, two, freq } = data.value;
   const n = useMemo(() => numbers(data.value), [data.value]);
-  const own: SoftKeys = {
-    data: [{ label: t('Spalten'), act: switchColumns, on: two || data.value.freq }, { label: t('Mehr'), act: () => { more.value = true; } }],
-    sum: [{ label: 'x ⇄ y', act: () => patch({ column: column ? 0 : 1 }), off: !two }, { label: t('Quartile'), act: () => { patch({ method: method === 'halves' ? 'excel' : 'halves' }); say(method === 'halves' ? t('Quartile wie in Excel') : t('Quartile wie auf Taschenrechnern')); }, off: !rows.length }],
-    fit: [{ label: t('Kurve ▸'), act: () => patch({ model: after(MODELS, MODELS.findIndex(([m]) => m === model))[0] }), off: !two }, { label: t('Zeichnen'), act: () => { const f = fitOf(n); if (f.ok && toGraph(equation(model, f.params))) mode.value = 'graph'; }, off: !two || !fitOf(n).ok }],
-    dist: [{ label: t('Art ▸'), act: nextDist }, { label: t('Einsetzen'), act: () => valueToCalc(headline()) }],
+  const [empty, line] = [!rows.length, tab === 'fit' && two ? fitOf(n) : null];
+  const own: Omit<Soft, 'more'>[] = {
+    data: [
+      { label: t('Spalte y'), act: () => toggleColumn('two'), on: two }, { label: t('Spalte Anzahl'), act: () => toggleColumn('freq'), on: freq },
+      { label: t('Einfügen'), name: t('Aus Zwischenablage einfügen'), act: () => void pasteButton() },
+      { label: t('Beispiel'), name: t('Beispiel laden'), act: () => { example(two); later(() => go(data.value.rows.length, 0)); }, off: !empty },
+      { label: t('Zeile löschen'), act: dropRow, off: empty }, { label: t('Leeren'), name: t('Alle Zeilen löschen'), act: clearAll, off: empty },
+    ],
+    sum: [
+      { label: t('Spalte y auswerten'), act: () => patch({ column: column ? 0 : 1 }), on: !!column, off: !two },
+      // Im Querformat ist das Diagramm immer zu sehen.
+      { label: t('Diagramm'), act: () => patch({ chart: !chart }), on: chart, off: empty || !!document.querySelector('.device.wide') },
+      { label: t('Quartile wie in Excel'), act: () => patch({ method: method === 'halves' ? 'excel' : 'halves' }), on: method === 'excel', off: empty },
+    ],
+    fit: [
+      ...MODELS.map(([m, name]) => ({ label: t(name), act: () => patch({ model: m }), on: model === m, off: !two })),
+      { label: t('Im Graph zeichnen'), act: () => { if (line?.ok && toGraph(equation(model, line.params))) mode.value = 'graph'; }, off: !line?.ok },
+    ],
+    dist: [...DISTS.map(([d, name]) => ({ label: t(name), act: () => setDist(d), on: chance.value.dist === d })), { label: t('Einsetzen'), name: t('Ergebnis einsetzen'), act: () => valueToCalc(headline()) }],
   }[tab];
-  useSoft(tab === 'data' && more.value ? [
-    { label: t('Zeile weg'), act: dropRow, off: !rows.length }, { label: t('Leeren'), act: clearAll, off: !rows.length }, { label: t('Einfügen'), act: () => void pasteButton() },
-    { label: t('Beispiel'), act: () => { example(two); later(() => go(data.value.rows.length, 0)); } }, null, { label: t('Zurück'), act: () => { more.value = false; }, on: true },
-  ] : [...TABS.map(([id, name]) => ({ label: t(name), on: tab === id, act: () => { spot.value = ''; patch({ tab: id }); } })), ...own]);
+  const keys: SoftKeys = [...TABS.map(([id, name]) => ({ label: t(name), on: tab === id, act: () => show(id) })), ...own.map((k) => ({ ...k, more: true }))];
+  useSoft(tab === 'dist' ? keys : [...keys, { label: t('Verteilungen'), act: () => show('dist'), more: true }]);
   return (
     <div class="view stats">
       {tab === 'data' ? <Cells n={n} /> : tab === 'sum' ? <Facts n={n} /> : tab === 'fit' ? <FitTab n={n} /> : <DistTab />}

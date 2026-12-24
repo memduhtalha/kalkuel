@@ -16,6 +16,4 @@ export const AREAS = [
 ] as const;
 
 export type Mode = (typeof AREAS)[number]['id'];
-/** Diese Bereiche haben eine eigene Taste auf dem Gehäuse. */
-export const FAVORITES: Mode[] = ['calc', 'graph', 'solve', 'table', 'stats'];
 export const area = (id: Mode) => AREAS.find((a) => a.id === id)!;

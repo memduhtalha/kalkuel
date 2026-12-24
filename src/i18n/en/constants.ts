@@ -12,7 +12,7 @@ export default {
   'Wien-Konstante (Wellenlänge)': 'Wien constant (wavelength)', 'Wien-Konstante (Frequenz)': 'Wien constant (frequency)',
   'Normfallbeschleunigung': 'Standard gravity', 'Normatmosphäre': 'Standard atmosphere', 'Photometrisches Strahlungsäquivalent': 'Luminous efficacy', 'Astronomische Einheit': 'Astronomical unit', 'Lichtjahr': 'Light-year', 'Parsec': 'Parsec',
   // Oberfläche
-  'Konstante suchen, zum Beispiel Planck': 'Find a constant, for example Planck', 'Konstante suchen': 'Find a constant', 'Gruppe': 'Group', 'Alle': 'All', 'exakt': 'exact',
-  'In Rechnen einsetzen': 'Insert in Calculate', '{name} kopieren': 'Copy {name}', 'Nichts gefunden.': 'Nothing found.', 'Suche leeren': 'Clear search', 'Unsicherheit': 'uncertainty',
-  'Werte: CODATA 2022 (NIST). ± ist die Standardunsicherheit.': 'Values: CODATA 2022 (NIST). ± is the standard uncertainty.',
+  'Genauigkeit': 'Accuracy',
+  'Konstante suchen': 'Find a constant', 'Gruppe': 'Group', 'Alle': 'All', 'exakt': 'exact',
+  'Nichts gefunden.': 'Nothing found.',
 };

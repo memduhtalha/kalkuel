@@ -30,6 +30,8 @@ export function handler(c: Command, from = 0): Entry['f'] | undefined {
 export type TextField = HTMLInputElement | HTMLTextAreaElement;
 export function textField(): TextField | null {
   const a = document.activeElement;
+  // Unter einem offenen Blatt ruht das Feld des Bereichs, auch wenn es noch den Fokus hat.
+  if (sheet.value && !a?.closest('.sheet')) return null;
   return a instanceof HTMLTextAreaElement || (a instanceof HTMLInputElement && a.type === 'text') ? a : null;
 }
 

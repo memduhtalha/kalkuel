@@ -7,7 +7,11 @@ export type Axis = 'both' | 'x' | 'y';
 export const HOME = { x: 0, y: 0, width: 12 };
 
 export const home = (s: Size): Camera => ({ x: HOME.x, y: HOME.y, sx: HOME.width / s.w, sy: HOME.width / s.w });
-export const framed = (w: Window, s: Size): Camera => ({ x: (w.x0 + w.x1) / 2, y: (w.y0 + w.y1) / 2, sx: (w.x1 - w.x0) / s.w, sy: (w.y1 - w.y0) / s.h });
+/** Legt einen Ausschnitt in die Fläche; die obersten `top` Pixel bleiben frei. */
+export function framed(w: Window, s: Size, top = 0): Camera {
+  const sy = (w.y1 - w.y0) / (s.h - top);
+  return { x: (w.x0 + w.x1) / 2, y: w.y0 + (s.h / 2) * sy, sx: (w.x1 - w.x0) / s.w, sy };
+}
 export const toWorld = (c: Camera, s: Size, px: number, py: number) => ({
   x: c.x + (px - s.w / 2) * c.sx,
   y: c.y - (py - s.h / 2) * c.sy,
@@ -63,9 +67,6 @@ export function gridStep(scale: number, minPx: number): number {
   const p = 10 ** Math.floor(Math.log10(raw));
   return ([1, 2, 5].find((k) => k * p >= raw) ?? 10) * p;
 }
-
-/** In wie viele Teile kleine Teilstriche einen Gitterabstand teilen: 1 in Zehntel, 2 in Viertel, 5 in Fünftel. */
-export const minorSteps = (step: number): number => ({ 1: 10, 2: 4, 5: 5 })[Math.round(step / 10 ** Math.floor(Math.log10(step) + 1e-9))] ?? 10;
 
 /** Hängen zwei Stellen zusammen? Schrumpft der Abstand beim Halbieren nicht, liegt dazwischen ein Sprung oder Pol. */
 function connected(f: (x: number) => number, a: number, ya: number, b: number, yb: number): boolean {

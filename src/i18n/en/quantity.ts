@@ -5,7 +5,8 @@ export default {
   'Ohm': 'Ohm', 'Milliohm': 'Milliohm', 'Kiloohm': 'Kiloohm', 'Megaohm': 'Megaohm', 'Farad': 'Farad', 'Millifarad': 'Millifarad', 'Mikrofarad': 'Microfarad', 'Nanofarad': 'Nanofarad', 'Pikofarad': 'Picofarad',
   'Henry': 'Henry', 'Millihenry': 'Millihenry', 'Mikrohenry': 'Microhenry', 'Tesla': 'Tesla', 'Millitesla': 'Millitesla', 'Mikrotesla': 'Microtesla', 'Mol': 'Mole', 'Millimol': 'Millimole', 'Mikromol': 'Micromole', 'Kilomol': 'Kilomole',
   // Auswahl
-  'Zuletzt': 'Recent', '→ Ziel': '→ Target', 'pro': 'per', 'mal': 'times', 'Größenart': 'Quantity', 'Wähle den nächsten Teil': 'Choose the next part',
+  'Zuletzt': 'Recent', 'pro': 'per', 'mal': 'times', 'Größenart': 'Quantity',
+  'Durch eine Einheit teilen, wie km/h': 'Divide by a unit, like km/h', 'Mit einer Einheit malnehmen, wie kWh': 'Multiply by a unit, like kWh',
   // Meldungen
   'Einheiten gehen hier nicht. Rechne mit ihnen im Bereich Rechnen.': 'Units do not work here. Use them in the Calculate area.',
   'Zwischen Einheit und Zahl fehlt ein Rechenzeichen.': 'An operator is missing between the unit and the number.',

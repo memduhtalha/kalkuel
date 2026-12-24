@@ -27,6 +27,10 @@ interface Facts {
 }
 interface Part { sign: string; whole: string; digits: string; ends: boolean }
 
+/** So viele Zeilen stehen zuerst da. */
+const GLANCE = 4;
+/** Das Wichtigste zuerst; lohnt sich das Kürzen nicht, steht gleich alles da. */
+export const glance = <T,>(facts: T[], all: boolean): T[] => (all || facts.length <= GLANCE + 1 ? facts : facts.slice(0, GLANCE));
 const COUNTS = [50, 100, 500, 1000, 5000];
 const LANDMARKS: [string, number][] = [['π', Math.PI], ['e', Math.E], ['√2', Math.SQRT2]];
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -218,20 +222,25 @@ function NumberLine({ value, reach, other }: { value: number; reach: number; oth
 }
 
 /** Lange Listen und Produkte in Stücken, damit sie umbrechen können. */
-function Pieces({ latex, by, sign }: { latex: string; by: string; sign: string }) {
-  const all = latex.split(by);
+function Pieces({ latex, by, sign, most = Infinity }: { latex: string; by: string; sign: string; most?: number }) {
+  const parts = latex.split(by);
+  const all = parts.length > most + 1 ? [...parts.slice(0, most), '\\ldots'] : parts;
   return <>{all.map((p, i) => <span class="piece" key={i}><Tex>{p}</Tex>{i < all.length - 1 && sign}</span>)}</>;
 }
 
-function Value({ f }: { f: Fact }) {
+/** `open`: Die Zeile ist gewählt und zeigt auch lange Listen ganz. */
+function Value({ f: fact, open }: { f: Fact; open: boolean }) {
+  // MathLive kennt \dots nur in seinen Feldern, nicht beim reinen Setzen.
+  const f = fact.latex ? { ...fact, latex: fact.latex.replaceAll('\\dots', '\\ldots') } : fact;
+  const most = open ? Infinity : 8;
   if (f.text) return <span class="words">{t(f.text, say3(f.args))}</span>;
   if (!f.latex) {
     const v = Number(f.approx![0]);
     const exact = Number(f.approx![1]) === 0 && Number(v.toPrecision(10)) === v && numberFormat.value.mode === 'norm';
     return <Tex>{`${exact ? '' : '\\approx '}${approxLatex(f.approx!)}${f.unit ?? ''}`}</Tex>;
   }
-  if (f.latex.includes(';\\;')) return <Pieces latex={f.latex} by={';\\;'} sign={numberFormat.value.decimal === '.' ? ',' : ';'} />;
-  if (f.id === 'factors' && f.latex.length > 60) return <Pieces latex={f.latex} by=" \cdot " sign=" ·" />;
+  if (f.latex.includes(';\\;')) return <Pieces latex={f.latex} by={';\\;'} sign={numberFormat.value.decimal === '.' ? ',' : ';'} most={most} />;
+  if (f.id === 'factors' && f.latex.length > 60) return <Pieces latex={f.latex} by=" \cdot " sign=" ·" most={most} />;
   if (!f.approx) return <Tex>{f.latex + (f.unit ?? '')}</Tex>;
   const p = present({ latex: f.latex, approx: f.approx, plusC: false }, false);
   return <>{p.side && <span class="side"><Tex>{p.side}</Tex></span>}<Tex>{p.main}</Tex></>;
@@ -293,13 +302,16 @@ export function Insight() {
   /** Gesetzt: Ansicht mit vielen Stellen. */
   const [count, setCount] = useState<number | null>(null);
   const [parts, setParts] = useState<Part[] | null>(null);
+  const [all, setAll] = useState(false);
+  /** Zahlenstrahl nur auf Wunsch; Kurve und komplexe Zahl zeigen selbst etwas. */
+  const [strip, setStrip] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!s) return;
     let live = true;
-    setData(null); setError(''); setZoom(0); setRow(-1); setCount(null); setParts(null);
+    setData(null); setError(''); setZoom(0); setRow(-1); setCount(null); setParts(null); setAll(false); setStrip(false);
     const { expr, sides, env, angle } = s;
     // Der Kern schickt jeden Eintrag, sobald er fertig ist. Bricht er ab, bleibt stehen, was schon da ist.
     void engine.run<{ ok: true } & Facts>({ kind: 'insight', what: sides ? 'check' : 'facts', expr, sides, env, angle }, 9000, 'insight', (text) => {
@@ -346,6 +358,8 @@ export function Insight() {
   const scale = (d: number) => setZoom((z) => clamp(z + d, variable ? -8 : -6 - start, variable ? 8 : 7 - start));
   const turn = (d: number) => setCount((c) => COUNTS[clamp(COUNTS.indexOf(c!) + d, 0, COUNTS.length - 1)]!);
   const scroll = (d: number) => list.current?.scrollBy({ top: d * list.current.clientHeight * 0.8, behavior: calm() ? 'auto' : 'smooth' });
+  // Der Cursor geht gleich in die erste neue Zeile.
+  const unfold = () => { setAll(true); requestAnimationFrame(() => { const el = list.current?.querySelectorAll<HTMLElement>('.fact')[GLANCE]; if (el) focusStop(el); }); };
   const act = useRef({ many, scale, turn, scroll, copy: () => {} });
 
   const input = s && !s.sides ? s.latex : null;
@@ -369,14 +383,14 @@ export function Insight() {
   const own = data?.kind === 'check' ? undefined : data?.value?.latex ?? input ?? undefined;
   const put = (tex: string | undefined) => (tex ? use(tex, s!.latex) : say(t('Diese Zeile hat keinen Wert zum Einsetzen')));
   const target = row < 0 ? own : picked?.use;
-  const close = { label: t('Schließen'), act: () => (sheet.value = null) };
   useSoft(many ? [
-    { label: t('Mehr'), act: () => turn(1), off: count === COUNTS.at(-1) }, { label: t('Weniger'), act: () => turn(-1), off: count === COUNTS[0] },
-    { label: t('Kopieren'), act: copy, off: !parts }, null, { label: t('Zurück'), act: () => setCount(null) }, close,
+    { label: t('− Stellen'), act: () => turn(-1), off: count === COUNTS[0] }, { label: t('+ Stellen'), act: () => turn(1), off: count === COUNTS.at(-1) },
+    { label: t('Kopieren'), act: copy, off: !parts }, { label: t('Zurück'), act: () => setCount(null) },
   ] : [
     { label: t('Einsetzen'), act: () => put(target), off: !target }, { label: t('Kopieren'), act: copy, off: !data },
     { label: t('Stellen'), act: () => setCount(COUNTS[0]!), off: !data?.value || !['integer', 'rational', 'real', 'complex'].includes(data.kind) },
-    { label: t('Weg'), act: () => (sheet.value = 'steps'), off: !s }, null, close,
+    { label: t('Lösungsweg'), act: () => (sheet.value = 'steps'), off: !s, more: true },
+    { label: t('Zahlenstrahl'), act: () => { setStrip(!strip); if (top.current) focusStop(top.current); }, on: strip, off: !line, more: true },
   ], 10);
 
   if (!s) return <p class="empty">{t('Wähle zuerst eine Rechnung.')}</p>;
@@ -385,9 +399,10 @@ export function Insight() {
   const shown = data?.value && present(data.value, !!data.decimal);
   // 16180339887/10000000000 oder 3+4i ≈ 3+4i sagt niemandem etwas.
   const side = data?.kind !== 'term' && shown && shown.side.length < 30 && shown.side.replace(/[^\d+i-]/g, '') !== shown.main.replace(/[^\d+i-]/g, '') ? shown.side : '';
-  const drawn = line || variable || data?.kind === 'complex';
+  const facts = data?.facts ?? [];
+  const seen = glance(facts, all);
   return (
-    <div class={`insight${row >= 0 ? ' reading' : ''}`}>
+    <div class={`insight${row >= 0 ? ' reading' : ''}${view || strip || data?.kind === 'complex' ? ' drawn' : ''}`}>
       <div class="top-value" data-stop tabIndex={0} role="button" ref={top} onFocus={() => { setRow(-1); list.current?.scrollTo({ top: 0 }); }} onClick={() => put(own)}>
         {s.sides ? (
           <>
@@ -400,19 +415,19 @@ export function Insight() {
             {side && <span class="side"><Tex>{side}</Tex></span>}
           </>
         )}
-        {line ? <NumberLine {...line} />
+        {line ? strip && <NumberLine {...line} />
           : view ? <Curves s={s} variable={variable!} reach={view.reach * 2 ** -zoom} points={view.points} at={solution} />
           : data?.kind === 'complex' && approx ? <Plane re={Number(approx[0])} im={Number(approx[1])} zoom={zoom} /> : null}
-        {drawn && <span class="reach" aria-hidden="true"><span>← {t('weiter')}</span><span>{t('näher')} →</span></span>}
       </div>
       <div class="rows" ref={list}>
-        {data?.facts.map((f, i) => (
+        {seen.map((f, i) => (
           <button type="button" key={`${f.id}${i}`} class={`line fact${f.guess ? ' guess' : ''}`} style={{ '--i': i }} onFocus={() => setRow(i)} onClick={() => put(f.use)}>
             <span class="name">{t(f.name, say3(f.args))}{f.note && <small>{t(f.note, say3(f.args))}</small>}</span>
-            <span class="val"><Value f={f} /></span>
+            <span class="val"><Value f={f} open={i === row} /></span>
           </button>
         ))}
-        {error ? <p class="error">{error}</p> : !data && <p class="empty"><i class="spin" />{s.sides ? t('Kalkül prüft …') : t('Kalkül sieht sich den Wert an …')}</p>}
+        {seen.length < facts.length && <button type="button" class="line all" onClick={unfold}>{t('Alles zeigen')}</button>}
+        {error ? <p class="error">{error}</p> : !data && <p class="empty"><i class="spin" />{t('Kalkül prüft …')}</p>}
       </div>
     </div>
   );

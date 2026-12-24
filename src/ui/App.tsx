@@ -22,9 +22,10 @@ import { Statistics } from './screens/Statistics';
 import { Table } from './screens/Table';
 import { Units } from './screens/Units';
 import { Sheets, sheetTitle } from './Sheets';
-import { softKeys } from './soft';
+import { more, softKeys } from './soft';
+import { More } from './More';
 import { KeySound } from './sound';
-import { abc, angle, big, busy, engine, engineState, mode, onTop, screenTheme, second, sheet, shift, soundStyle, theme, tilt, toast, volume } from './state';
+import { abc, angle, big, busy, engine, engineState, glow, mode, onTop, power, screenTheme, second, sheet, shift, soundStyle, theme, tilt, toast, volume } from './state';
 import { continues, getField, handler, insert, textField } from './target';
 
 const sound = new KeySound();
@@ -74,7 +75,14 @@ function nearest(e: PointerEvent): HTMLElement | null {
   return best;
 }
 
+/** Ausgeschaltet macht jede Taste wieder an; beim Einschalten kürzt sie die Begrüßung ab. */
+function wake(): void {
+  if (power.value === 'off') power.value = 'boot';
+  else if (power.value === 'boot') power.value = 'on';
+}
+
 function pointerDown(e: PointerEvent): void {
+  wake();
   if ((e.target as Element).closest('.glass, .top')) return;
   const el = (e.target as Element).closest<HTMLElement>('[data-key]') ?? nearest(e);
   if (!el || (e.button !== 0 && e.button !== 2)) return;
@@ -107,6 +115,7 @@ function pointerDown(e: PointerEvent): void {
 }
 
 function keyDown(e: KeyboardEvent): void {
+  wake();
   if (e.ctrlKey && !e.altKey) {
     const n = e.key === '0' ? 10 : Number(e.key);
     if (n >= 1 && n <= AREAS.length) { e.preventDefault(); openMode(AREAS[n - 1]!.id); }
@@ -117,7 +126,7 @@ function keyDown(e: KeyboardEvent): void {
     return;
   }
   if (e.metaKey) return;
-  if (/^F[1-6]$/.test(e.key)) {
+  if (/^F[1-4]$/.test(e.key)) {
     e.preventDefault();
     const i = Number(e.key[1]) - 1;
     if (!e.repeat) { release(e.code); releases.set(e.code, hold(`soft:${i}`, document.querySelector(`[data-key="soft:${i}"]`))); }
@@ -129,6 +138,13 @@ function keyDown(e: KeyboardEvent): void {
   if (id && el && !e.repeat) { release(e.code); releases.set(e.code, hold(id, el)); }
 
   const text = textField();
+  if (more.value !== null) {
+    const c = ({ Escape: 'clear', Enter: 'ok', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Backspace: 'back' } as const)[e.key as 'Enter'];
+    if (c) { e.preventDefault(); e.stopPropagation(); perform({ cmd: c }); return; }
+    if (e.key.length === 1) more.value = null;
+  }
+  // Wer auf der PC-Tastatur tippt, braucht die Buchstaben auf dem Gehäuse nicht.
+  if (text && abc.value && /^\p{L}$/u.test(e.key)) abc.value = false;
   const inField = !!getField()?.contains(e.target as Node) || e.target === getField();
   if (e.key === 'Escape') {
     e.preventDefault();
@@ -204,6 +220,7 @@ function Cap({ k, bare = false }: { k: Key; bare?: boolean }) {
   const letter = letterOn(k.id);
   const alt = second.value && !!k.second;
   const pressed = down.value.has(k.id);
+  const lit = glow.value?.id === k.id ? (glow.value.alt ? ' lit-alt' : ' lit') : '';
   // Komma und Semikolon tauschen bei Dezimalpunkt ihre Rolle.
   const point = numberFormat.value.decimal === '.' && k.id === ',';
   const cap = (html: string) => (point ? (html === ',' ? '.' : ',') : t(html));
@@ -211,10 +228,10 @@ function Cap({ k, bare = false }: { k: Key; bare?: boolean }) {
   const label = letter ?? name(alt ? k.second!.name : k.name);
   const small = shift.value && letter?.length === 1 ? letter.toLowerCase() : letter;
   return (
-    <div class={`kw${bare ? ' bare' : ''}`} data-key={k.id}>
+    <div class={`kw${bare ? ' bare' : ''}${lit}`} data-key={k.id}>
       {k.second && !abc.value && <button type="button" class="alt" data-key={k.id} data-second="" tabIndex={-1} aria-label={name(k.second.name)} title={name(k.second.name)}><Html html={cap(k.second.label)} /></button>}
       <button type="button" class={`k ${k.look ?? ''}${pressed ? ' down' : ''}${letter ? ' abc' : alt ? ' as-alt' : ''}`} data-key={k.id} tabIndex={-1} aria-label={label}
-        title={label === k.label ? undefined : label} aria-pressed={k.id === 'second' ? second.value || abc.value : undefined}
+        title={alt || !k.second ? label : `${label} · 2nd: ${name(k.second.name)}`} aria-pressed={k.id === 'second' ? second.value || abc.value : undefined}
         onClick={(e) => { if (e.detail === 0) press(k, second.value); }}>
         <Html class="cap" html={k.id === 'second' && abc.value ? 'abc' : small ?? cap(alt ? k.second!.label : k.label)} />
         {k.look === 'two' && <i class="led" />}
@@ -223,25 +240,22 @@ function Cap({ k, bare = false }: { k: Key; bare?: boolean }) {
   );
 }
 
-/** Beschriftung der sechs Tasten direkt darunter; anklicken geht auch. */
-const SoftBar = () => (
-  <div class="softbar">
-    {Array.from({ length: 6 }, (_, i) => {
-      const s = softKeys.value[i];
-      return <button type="button" key={i} data-skip tabIndex={-1} disabled={!s || s.off} class={s?.on ? 'on' : ''} onPointerDown={(e) => e.preventDefault()} onClick={() => pressSoft(i)}>{s?.label}</button>;
-    })}
-  </div>
-);
+/** Vier Tasten unter der Anzeige, die ihre Aufgabe selbst tragen. Eigene Komponente: Läse der Rahmen die Belegung, zeichnete er sich mit jedem Bild endlos neu. */
+function SoftRow() {
+  const { row, rest } = softKeys.value;
+  const keys = rest.length ? [...row.slice(0, 3), { label: more.value === null ? t('Mehr') : t('Zu'), on: more.value !== null }] : row;
+  return (
+    <div class="softrow">
+      {keys.map((s, i) => (
+        <button type="button" key={i} class={`mode${down.value.has(`soft:${i}`) ? ' down' : ''}${s?.on ? ' on' : ''}${s ? '' : ' blank'}`} data-key={`soft:${i}`} tabIndex={-1}
+          aria-label={s?.label ?? `F${i + 1}`} onClick={(e) => { if (e.detail === 0) pressSoft(i); }}><span class="cap"><span key={s?.label}>{s?.label}</span></span></button>
+      ))}
+    </div>
+  );
+}
 
-/** Eigene Komponente: Läse der Rahmen die Belegung, zeichnete er sich mit jedem Bild endlos neu. */
-const SoftRow = () => (
-            <div class="softrow">
-              {Array.from({ length: 6 }, (_, i) => (
-                <button type="button" key={i} class={`mode${down.value.has(`soft:${i}`) ? ' down' : ''}${softKeys.value[i]?.on ? ' on' : ''}`} data-key={`soft:${i}`} tabIndex={-1}
-                  aria-label={softKeys.value[i]?.label ?? `F${i + 1}`} title={`F${i + 1}`} onClick={(e) => { if (e.detail === 0) pressSoft(i); }}><span class="cap" /></button>
-              ))}
-            </div>
-);
+/** Eigene Komponente aus demselben Grund. */
+const MoreLayer = () => (more.value !== null && softKeys.value.rest.length ? <More /> : null);
 
 function Pad() {
   return (
@@ -305,11 +319,22 @@ export function App() {
     return () => cancelAnimationFrame(id);
   }, [sheet.value]);
   const win = isTauri() ? getCurrentWindow() : null;
+  // Einschalten und Ausschalten laufen als CSS-Animation; hier nur der Wechsel danach.
+  useEffect(() => {
+    const p = power.value;
+    if (p !== 'boot' && p !== 'closing') return;
+    const id = setTimeout(() => {
+      if (p === 'boot') power.value = 'on';
+      else if (win) void win.close();
+      else { power.value = 'off'; }
+    }, p === 'boot' ? 950 : matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 380);
+    return () => clearTimeout(id);
+  }, [power.value]);
   useEffect(() => { void win?.setAlwaysOnTop(onTop.value); }, [onTop.value]);
   const state = engineState.value;
   return (
     <div class={`stage ${theme.value} ${screenTheme.value}${tilt.value ? ' tilt' : ''}`}>
-      <div class={`device${big.value ? ' big' : ''}${second.value ? ' second' : ''}${abc.value ? ' letters-on' : ''}${wide.value ? ' wide' : ''}`} ref={device}>
+      <div class={`device${big.value ? ' big' : ''}${second.value ? ' second' : ''}${abc.value ? ' letters-on' : ''}${wide.value ? ' wide' : ''} is-${power.value}`} ref={device}>
         {tilt.value && Array.from({ length: 12 }, (_, i) => <div class="layer" key={i} style={{ '--i': 12 - i }} />)}
         <div class="shell" data-tauri-drag-region>
           <div class="face" onPointerDown={pointerDown} onContextMenu={(e) => e.preventDefault()}>
@@ -322,22 +347,23 @@ export function App() {
                 <button aria-label={big.value ? t('Tasten zeigen') : t('Nur Bildschirm')} title={big.value ? t('Tasten zeigen') : t('Nur Bildschirm')} aria-pressed={big.value} onClick={toggleBig} dangerouslySetInnerHTML={{ __html: ICON.full }} />
                 <button aria-label={t('Einstellungen')} title={`${t('Einstellungen')} (${t('Strg')} + ,)`} onClick={() => perform({ cmd: 'settings' })} dangerouslySetInnerHTML={{ __html: ICON.gear }} />
                 {win && <button aria-label={t('Fenster verkleinern')} title={t('Fenster verkleinern')} onClick={() => void win.minimize()} dangerouslySetInnerHTML={{ __html: ICON.min }} />}
-                {win && <button aria-label={t('Schließen')} title={t('Schließen')} onClick={() => void win.close()} dangerouslySetInnerHTML={{ __html: ICON.close }} />}
+                {win && <button aria-label={t('Schließen')} title={t('Schließen')} onClick={() => { power.value = 'closing'; }} dangerouslySetInnerHTML={{ __html: ICON.close }} />}
               </div>
             </div>
             <div class="glass">
               <div class="screen">
                 <div class="state" data-engine={state}>
                   {(second.value || abc.value) && <span class="layer-mark">{abc.value ? (shift.value ? '⇧' : 'abc') : '2nd'}</span>}
-                  <b>{sheet.value && sheet.value !== 'welcome' ? sheetTitle(sheet.value) : t(area(mode.value).name)}</b>
-                  <span class="mid" role="status">{toast.value || (state === 'loading' ? t('Exakter Kern lädt …') : state === 'failed' ? t('Exakter Kern fehlt') : '')}</span>
+                  <b>{sheet.value ? sheetTitle(sheet.value) : t(area(mode.value).name)}</b>
+                  <span class="mid" role="status">{toast.value ? <span key={toast.value} class="toast">{toast.value}</span> : state === 'failed' ? t('Exakter Kern fehlt') : state === 'loading' && <i class="pulse" title={t('Exakter Kern lädt …')} />}</span>
                   <button data-skip tabIndex={-1} title={t('Winkel umschalten')} onClick={() => perform({ cmd: 'angle' })}>{t({ rad: 'Rad', deg: 'Grad', gon: 'Gon' }[angle.value])}</button>
                 </div>
                 <div class="pane">
                 <Screen />
                 <Sheets onTest={testSound} />
+                <MoreLayer />
                 </div>
-                <SoftBar />
+                {power.value !== 'on' && <div class="power" aria-hidden="true"><svg viewBox="0 0 28 28"><path pathLength="1" d="M8 5.500h3L19.500 23M10.700 13 6 23" /></svg></div>}
               </div>
             </div>
             <SoftRow />
@@ -345,7 +371,7 @@ export function App() {
               <div class="nav">{NAV.slice(0, 4).map((k) => <Cap k={k} key={k.id} />)}<Pad />{NAV.slice(4).map((k) => <Cap k={k} key={k.id} />)}</div>
               <div class="r6">{MATH.slice(0, 6).map((k) => <Cap k={k} key={k.id} />)}</div>
               <div class="r6">{MATH.slice(6).map((k) => <Cap k={k} key={k.id} />)}</div>
-              <div class="tray">{PADS.map((row, i) => <div class="r5" key={i}>{row.map((k) => <Cap k={k} key={k.id} bare={i < 3} />)}</div>)}</div>
+              <div class="tray">{PADS.map((row, i) => <div class="r5" key={i}>{row.map((k) => <Cap k={k} key={k.id} bare={i === 1 || i === 2} />)}</div>)}</div>
             </div>
           </div>
         </div>

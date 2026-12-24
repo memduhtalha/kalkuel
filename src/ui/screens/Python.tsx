@@ -57,7 +57,6 @@ function indent(e: KeyboardEvent, ta: HTMLTextAreaElement): void {
   }
 }
 
-const page = signal(0);
 /** Setzt ein Stück Programm ein; `back` Zeichen vor dem Ende steht danach der Cursor. */
 function snippet(text: string, back = 0): void {
   const ta = document.querySelector<HTMLTextAreaElement>('.python textarea')!;
@@ -65,26 +64,26 @@ function snippet(text: string, back = 0): void {
   write(text);
   ta.setSelectionRange(ta.selectionStart - back, ta.selectionStart - back);
 }
-const bit = (label: string, text: string, back = 0) => ({ label, act: () => snippet(text, back) });
+const bit = (label: string, text: string, back = 0, name?: string) => ({ label, act: () => snippet(text, back), ...(name && { name, more: true }) });
 
 export function Python() {
   const pre = useRef<HTMLPreElement>(null);
   useEffect(() => onCommand({ equals: () => void runCode(), decimalEquals: () => void runCode() }), []);
-  useEffect(() => { document.querySelector<HTMLTextAreaElement>('.python textarea')?.focus(); return () => { page.value = 0; }; }, []);
+  useEffect(() => { document.querySelector<HTMLTextAreaElement>('.python textarea')?.focus(); }, []);
   useEffect(() => { pre.current!.scrollTop = pre.current!.scrollHeight; }, [out.value, problem.value]);
   const loading = engineState.value === 'loading';
-  const start = busy.value ? { label: t('Stopp'), act: () => engine.cancel(), on: true } : { label: loading ? t('Lädt …') : t('Start'), act: () => void runCode(), off: loading };
-  const flip = { label: t('Mehr'), act: () => { page.value = (page.value + 1) % 3; } };
   useSoft([
-    [start, bit('print', 'print()', 1), bit('for', 'for i in range():', 2), bit('if', 'if :', 1), bit('def', 'def f(x):'), flip],
-    [bit(':', ':'), bit('=', ' = '), bit('[ ]', '[]', 1), bit('" "', '""', 1), bit('< >', ' < '), flip],
-    [bit('while', 'while :', 1), bit('return', 'return '), bit('else', 'else:'), bit('import', 'import '), bit('⇥', '    '), flip],
-  ][page.value]!);
+    busy.value ? { label: t('Stopp'), act: () => engine.cancel(), on: true } : { label: loading ? t('Lädt …') : t('Start'), act: () => void runCode(), off: loading },
+    bit('print', 'print()', 1), bit('for', 'for i in range():', 2),
+    bit('if', 'if :', 1, t('if, wenn')), bit('else', 'else:', 0, t('else, sonst')), bit('while', 'while :', 1, t('while, solange')),
+    bit('def', 'def f(x):', 0, t('def, eigene Funktion')), bit('return', 'return ', 0, t('return, Ergebnis')), bit('import', 'import ', 0, t('import, Paket laden')),
+    bit('⇥', '    ', 0, t('Einrücken')), bit(':', ':', 0, t('Doppelpunkt :')), bit('=', ' = ', 0, t('Zuweisen =')), bit('" "', '""', 1, t('Text " "')), bit('[ ]', '[]', 1, t('Liste [ ]')), bit('<', ' < ', 0, t('Kleiner als <')),
+  ]);
+  const shown = busy.value || !!out.value || !!problem.value;
   return (
     <div class="view python">
       <textarea spellcheck={false} value={code.value} aria-label={t('Programm')} onInput={(e) => (code.value = e.currentTarget.value)} onKeyDown={(e) => indent(e, e.currentTarget)} />
-      <h3 class="head">{t('Ausgabe')}<span>{busy.value ? t('läuft …') : t('= startet das Programm')}</span></h3>
-      <pre class="output" ref={pre} tabIndex={-1}>{out.value}{problem.value && <b role="status">{out.value && !out.value.endsWith('\n') ? '\n' : ''}{problem.value}</b>}</pre>
+      <pre class="output" ref={pre} tabIndex={-1} hidden={!shown}>{busy.value && !out.value && <i class="spin" />}{out.value}{problem.value && <b role="status">{out.value && !out.value.endsWith('\n') ? '\n' : ''}{problem.value}</b>}</pre>
     </div>
   );
 }

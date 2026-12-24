@@ -44,12 +44,13 @@ export default {
   // Ladung
   'Coulomb': 'Coulomb', 'Millicoulomb': 'Millicoulomb', 'Mikrocoulomb': 'Microcoulomb', 'Nanocoulomb': 'Nanocoulomb', 'Pikocoulomb': 'Picocoulomb', 'Amperestunde': 'Ampere hour', 'Milliamperestunde': 'Milliampere hour', 'Elementarladung': 'Elementary charge',
   // Oberfläche
+  'Letztes Ergebnis umrechnen': 'Convert the last result', 'Das ist keine Zahl.': 'That is not a number.',
   'Es gibt noch kein Ergebnis': 'There is no result yet', 'Kopiert: {text}': 'Copied: {text}', 'Das letzte Ergebnis ist keine reelle Zahl': 'The last result is not a real number',
-  'Wert': 'Value', 'Gruppe wechseln: {name}': 'Change group: {name}', 'Einheit suchen': 'Find a unit', 'Einheit suchen, zum Beispiel Meilen': 'Find a unit, for example miles',
-  'Von welcher Einheit?': 'From which unit?', 'In welche Einheit?': 'To which unit?', 'Von: {name}': 'From: {name}', 'Nach: {name}': 'To: {name}', 'Von und Nach tauschen': 'Swap from and to',
-  'Ans übernehmen': 'Use Ans', 'Letztes Ergebnis als Wert übernehmen': 'Use the last result as value', 'Kopieren': 'Copy', 'Ergebnis kopieren': 'Copy result', 'In Rechnen einsetzen': 'Insert in Calculate',
-  'In allen anderen Einheiten': 'In all other units', 'Schließen': 'Close', 'Nichts gefunden.': 'Nothing found.',
-  'Gib einen Wert ein, zum Beispiel {a} oder 3/4.': 'Enter a value, for example {a} or 3/4.', 'Das ist keine Zahl. So geht es: {a} oder 3/4.': 'That is not a number. Try {a} or 3/4.', 'Durch 0 kann man nicht teilen.': 'You cannot divide by 0.',
+  'Wert': 'Value', 'Einheit suchen': 'Find a unit',
+  'Von welcher Einheit?': 'From which unit?', 'In welche Einheit?': 'To which unit?',
+  'Kopieren': 'Copy', 'Ergebnis kopieren': 'Copy result',
+  'Schließen': 'Close', 'Nichts gefunden.': 'Nothing found.',
+  'Durch 0 kann man nicht teilen.': 'You cannot divide by 0.',
   'Diese Zahl ist zu groß oder zu klein.': 'This number is too large or too small.', 'Das ergibt keine reelle Zahl.': 'This does not give a real number.',
   'So kalt kann es nicht werden. Der absolute Nullpunkt liegt bei {n}.': 'It cannot get that cold. Absolute zero is {n}.', 'Der Verbrauch muss größer als 0 sein.': 'Fuel use must be greater than 0.',
   'Die Strecke je Liter oder Gallone muss größer als 0 sein.': 'The distance per liter or gallon must be greater than 0.',

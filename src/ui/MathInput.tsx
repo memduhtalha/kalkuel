@@ -147,7 +147,8 @@ export function MathInput({ value, label, hint, focus, onInput }: Props) {
   MathfieldElement.decimalSeparator = decimal;
   MathfieldElement.locale = lang.value;
 
-  useEffect(() => {
+  // Vor dem ersten Bild, damit beim Wechsel in den Bereich kein Tastendruck ins Leere fällt.
+  useLayoutEffect(() => {
     const f = new MathfieldElement();
     f.mathVirtualKeyboardPolicy = 'manual';
     f.smartFence = true;

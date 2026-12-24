@@ -2,7 +2,7 @@ import type { KeyKind } from './sound';
 
 export type Command =
   | 'second' | 'left' | 'right' | 'up' | 'down' | 'ok' | 'back' | 'clear' | 'undo' | 'redo' | 'equals' | 'decimalEquals'
-  | 'decimal' | 'angle' | 'menu' | 'history' | 'copy' | 'vars' | 'store' | 'search' | 'help' | 'settings';
+  | 'decimal' | 'angle' | 'menu' | 'home' | 'off' | 'history' | 'copy' | 'vars' | 'store' | 'search' | 'help' | 'settings';
 /** Entweder ein Befehl oder etwas zum Einfügen: `tex` im Formelfeld, `text` in Textfeldern. */
 export type Action = { cmd: Command; repeat?: boolean } | { tex: string; text: string };
 export interface Key {
@@ -11,7 +11,7 @@ export interface Key {
   name: string;
   act: Action;
   second?: { label: string; name: string; act: Action };
-  look?: 'n' | 'o' | 'eq' | 'two';
+  look?: 'n' | 'o' | 'eq' | 'two' | 'sys';
 }
 
 const cmd = (c: Command, repeat = false): Action => ({ cmd: c, repeat });
@@ -21,6 +21,7 @@ const key = (id: string, label: string, name: string, act: Action, look?: Key['l
 const sec = (label: string, name: string, act: Action) => ({ label, name, act });
 
 export const ICON = {
+  home: svg('M4 11.500 12 5l8 6.500M6.500 10v9h11v-9'),
   back: svg('M9 5h11v14H9l-6-7zM12 9.500l5 5M17 9.500l-5 5'),
   undo: svg('M8 5 4 9l4 4M4.500 9H14a5.500 5.500 0 0 1 0 11h-3'),
   up: svg('M6 14.500 12 8.500l6 6'), down: svg('M6 9.500l6 6 6-6'), left: svg('M14.500 6l-6 6 6 6'), right: svg('M9.500 6l6 6-6 6'),
@@ -33,13 +34,13 @@ const MIXED = svg('M2 8.500h6v7H2zM13.500 3h7v5.500h-7zM11 12h12M13.500 15.500h7
 
 export const NAV: Key[] = [
   key('second', '2nd', 'Zweitbelegung', cmd('second'), 'two'),
-  key('menu', 'Menü', 'Menü', cmd('menu'), undefined, sec('Verlauf', 'Verlauf', cmd('history'))),
-  key('vars', 'Var', 'Variablen', cmd('vars'), undefined, sec('Sichern', 'In Variable speichern', cmd('store'))),
-  key('undo', ICON.undo, 'Rückgängig', cmd('undo', true), undefined, sec('Vor', 'Wiederholen', cmd('redo', true))),
-  key('search', 'Suche', 'Funktion suchen', cmd('search'), undefined, sec('Hilfe', 'Hilfe', cmd('help'))),
-  key('square', 'x<sup>2</sup>', 'Quadrat', put('#@^{2}', '**2'), undefined, sec('√', 'Quadratwurzel', put('\\sqrt{#0}', 'sqrt('))),
-  key('power', 'x<sup>n</sup>', 'Hochzahl', put('#@^{#?}', '**'), undefined, sec('<sup>n</sup>√', 'n-te Wurzel', put('\\sqrt[#?]{#0}', '**(1/'))),
-  key('paren', '( )', 'Klammern', put('(#0)', '()'), undefined, sec('|x|', 'Betrag', put('\\left|#0\\right|', 'abs('))),
+  key('menu', 'Menü', 'Menü', cmd('menu'), 'sys', sec('Einstell.', 'Einstellungen', cmd('settings'))),
+  key('home', ICON.home, 'Zum Rechnen', cmd('home'), 'sys', sec('Verlauf', 'Verlauf', cmd('history'))),
+  key('search', 'Suche', 'Funktion suchen', cmd('search'), 'sys', sec('Hilfe', 'Hilfe', cmd('help'))),
+  key('x', '<em>x</em>', 'x', put('x'), undefined, sec('<em>y</em>', 'y', put('y'))),
+  key('int', '<span class="big">∫</span>', 'Integral', put('\\int_{#?}^{#?}#0\\,\\mathrm{d}x', ''), undefined, sec('Σ', 'Summe', put('\\sum_{k=#?}^{#?}(#0)', 'sum('))),
+  key('diff', '<span class="fr"><u>d</u><u>dx</u></span>', 'Ableitung', put('\\frac{\\mathrm{d}}{\\mathrm{d}x}(#0)', ''), undefined, sec('lim', 'Grenzwert', put('\\lim_{x\\to #?}(#0)', ''))),
+  key('decimal', '½ ⇄ 0,5', 'Exakt oder dezimal', cmd('decimal'), undefined, sec('Rad/Grad', 'Winkel in Rad oder Grad', cmd('angle'))),
 ];
 export const PAD: Key[] = [
   key('up', ICON.up, 'Hoch', cmd('up', true)), key('left', ICON.left, 'Links', cmd('left', true)),
@@ -48,28 +49,28 @@ export const PAD: Key[] = [
 ];
 const trig = (n: string) => key(n, n, n, put(`\\${n}(#0)`, `${n}(`), undefined, sec(`${n}<sup>−1</sup>`, `Umkehrfunktion von ${n}`, put(`\\arc${n}(#0)`, `a${n}(`)));
 export const MATH: Key[] = [
-  key('x', '<em>x</em>', 'x', put('x'), undefined, sec('<em>y</em>', 'y', put('y'))),
+  key('root', '√', 'Quadratwurzel', put('\\sqrt{#0}', 'sqrt('), undefined, sec('<sup>n</sup>√', 'n-te Wurzel', put('\\sqrt[#?]{#0}', '**(1/'))),
+  key('square', 'x<sup>2</sup>', 'Quadrat', put('#@^{2}', '**2'), undefined, sec('x<sup>3</sup>', 'Hoch drei', put('#@^{3}', '**3'))),
+  key('power', 'x<sup>n</sup>', 'Hochzahl', put('#@^{#?}', '**'), undefined, sec('x<sup>−1</sup>', 'Kehrwert', put('#@^{-1}', '**-1'))),
   key('log', 'log', 'Logarithmus', put('\\log(#0)', 'log10('), undefined, sec('10<sup>x</sup>', 'Zehnerpotenz', put('10^{#0}', '10**'))),
   key('ln', 'ln', 'Natürlicher Logarithmus', put('\\ln(#0)', 'log('), undefined, sec('e<sup>x</sup>', 'e hoch', put('\\exponentialE^{#0}', 'exp('))),
-  trig('sin'), trig('cos'), trig('tan'),
   key('frac', FRAC, 'Bruch', put('\\frac{#@}{#?}', '/'), undefined, sec(MIXED, 'Gemischte Zahl', put('#?\\!\\frac{#?}{#?}', ''))),
-  key('decimal', '½ ⇄ 0,5', 'Exakt oder dezimal', cmd('decimal'), undefined, sec('Rad/Grad', 'Winkel in Rad oder Grad', cmd('angle'))),
-  key('diff', '<span class="fr"><u>d</u><u>dx</u></span>', 'Ableitung', put('\\frac{\\mathrm{d}}{\\mathrm{d}x}(#0)', ''), undefined, sec('lim', 'Grenzwert', put('\\lim_{x\\to #?}(#0)', ''))),
-  key('int', '<span class="big">∫</span>', 'Integral', put('\\int_{#?}^{#?}#0\\,\\mathrm{d}x', ''), undefined, sec('Σ', 'Summe', put('\\sum_{k=#?}^{#?}(#0)', 'sum('))),
-  key('fact', 'n!', 'Fakultät', put('!', 'factorial('), undefined, sec('nCr', 'n über k', put('\\operatorname{nCr}(#?;#?)', 'comb('))),
-  key('percent', '%', 'Prozent', put('\\%', '%'), undefined, sec('mod', 'Rest der Division', put('\\operatorname{mod}(#?;#?)', '%'))),
+  trig('sin'), trig('cos'), trig('tan'),
+  key('pi', 'π', 'Pi', put('\\pi ', 'pi'), undefined, sec('e', 'Eulersche Zahl', put('\\exponentialE ', 'e'))),
+  key('paren', '( )', 'Klammern', put('(#0)', '()'), undefined, sec('|x|', 'Betrag', put('\\left|#0\\right|', 'abs('))),
+  key('percent', '%', 'Prozent', put('\\%', '%'), undefined, sec('n!', 'Fakultät', put('!', 'factorial('))),
 ];
 const digit = (d: string, second?: Key['second']) => key(d, d, d, put(d), 'n', second);
 const op = (id: string, label: string, name: string, act: Action, second?: Key['second']) => key(id, label, name, act, 'o', second);
 export const PADS: Key[][] = [
-  [digit('7'), digit('8'), digit('9'), op('back', ICON.back, 'Löschen', cmd('back', true)), op('clear', 'AC', 'Alles löschen', cmd('clear'))],
+  [digit('7'), digit('8'), digit('9'), op('back', ICON.back, 'Löschen', cmd('back', true), sec(ICON.undo, 'Rückgängig', cmd('undo', true))), op('clear', 'AC', 'Alles löschen', cmd('clear'), sec('Aus', 'Ausschalten', cmd('off')))],
   [digit('4'), digit('5'), digit('6'), op('times', '×', 'Mal', put('\\cdot ', '*')), op('divide', '÷', 'Geteilt', put('\\div ', '/'))],
   [digit('1'), digit('2'), digit('3'), op('plus', '+', 'Plus', put('+')), op('minus', '−', 'Minus', put('-'))],
   [
     digit('0', sec('<em>i</em>', 'Imaginäre Einheit', put('\\imaginaryI ', '1j'))),
     key(',', ',', 'Komma', put(',', '.'), 'n', sec(';', 'Semikolon', put(';', ', '))),
-    op('exp', '×10<sup>x</sup>', 'Mal zehn hoch', put('\\cdot10^{#?}', 'e'), sec('π', 'Pi', put('\\pi ', 'pi'))),
-    op('ans', 'Ans', 'Letztes Ergebnis', put('\\mathrm{Ans}', ''), sec('e', 'Eulersche Zahl', put('\\exponentialE ', 'e'))),
+    op('exp', '×10<sup>x</sup>', 'Mal zehn hoch', put('\\cdot10^{#?}', 'e'), sec('Sichern', 'In Variable speichern', cmd('store'))),
+    op('ans', 'Ans', 'Letztes Ergebnis', put('\\mathrm{Ans}', ''), sec('Var', 'Variablen', cmd('vars'))),
     key('equals', '=', 'Ausrechnen', cmd('equals'), 'eq', sec('≈', 'Als Dezimalzahl ausrechnen', cmd('decimalEquals'))),
   ],
 ];
@@ -78,7 +79,7 @@ export const soundKind = (k: Key | undefined): KeyKind => (k?.look === 'eq' ? 'l
 
 /** Buchstabenebene: 2nd zweimal drücken, dann tragen die Tasten diese Zeichen. */
 export const LETTERS: Record<string, string> = {
-  square: '"', power: '=',
+  x: '"', int: '=',
   ...Object.fromEntries([...MATH.map((k) => k.id), '7', '8', '9', '4', '5', '6', 'times', 'divide', '1', '2', '3', 'plus', 'minus', '0'].map((id, i) => [id, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i]!])),
   ',': '␣', exp: '_', ans: '⇧',
 };
@@ -159,3 +160,14 @@ export const CATALOG: Fn[] = [
   fn('konj', 'Konjugiert komplexe Zahl', 'komplex konjugiert', call('konj')),
   fn('∞', 'Unendlich', 'unendlich infinity', '\\infty '),
 ];
+
+/** Auf welcher Taste ein Eintrag der Suche liegt; `alt`: über 2nd. Damit zeigt die Suche, wo man ihn findet. */
+export function keyFor(a: Action): { id: string; alt: boolean } | null {
+  if (!('tex' in a)) return null;
+  const same = (b?: Action) => !!b && 'tex' in b && b.tex.trim() === a.tex.trim();
+  for (const k of KEYS.values()) {
+    if (same(k.act)) return { id: k.id, alt: false };
+    if (same(k.second?.act)) return { id: k.id, alt: true };
+  }
+  return null;
+}

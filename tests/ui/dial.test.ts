@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { numbers, otherNumber, shiftPlace, shown, startDial, turn } from '../../src/ui/dial';
+import { braced, numbers, otherNumber, shiftPlace, shown, startDial, turn } from '../../src/ui/dial';
 import { niceStep, ticks } from '../../src/ui/scale';
 
 test('findet alle Zahlen', () => expect(numbers('\\frac{12}{3{,}5}+x^2').map((n) => n.text)).toEqual(['12', '3{,}5', '2']));
@@ -30,4 +30,10 @@ test('Teilstriche zwischen den Rändern', () => expect(ticks(1, 0.5, 0.25)).toEq
 test('riesige Zahlen lassen das Lineal nicht hängen', () => {
   expect(ticks(1e20, 1.6, 0.01).length).toBeLessThanOrEqual(400);
   expect(ticks(Infinity, 1, 1)).toEqual([]);
+});
+test('Kurzformen wie \\frac17 zerfallen erst in einzelne Zahlen', () => {
+  expect(braced('\\frac17+x^2')).toBe('\\frac{1}{7}+x^{2}');
+  expect(braced('\\frac{x+\\frac12}3')).toBe('\\frac{x+\\frac{1}{2}}{3}');
+  expect(braced('\\sqrt2+\\sqrt[3]8+\\frac1{12}')).toBe('\\sqrt{2}+\\sqrt[3]{8}+\\frac{1}{12}');
+  expect(braced('12+3{,}5')).toBe('12+3{,}5');
 });

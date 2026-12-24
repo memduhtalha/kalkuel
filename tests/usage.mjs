@@ -51,7 +51,7 @@ async function clicked() {
   const cases = [
     [['int', 'x', 'square', 'ok', '0', 'ok', '1'], 1 / 3], [['second', 'frac', '2', 'ok', '1', 'ok', '3'], 7 / 3], [['2', 'second', 'frac', '1', 'ok', '3'], 7 / 3],
     [['2', 'power', '1', '0', 'right', 'plus', '1'], 1025], [['log', '1', '0', '0', '0'], 3], [['6', 'divide', '4'], 1.5], [['times', '2'], 3], [['plus', '5'], 8], [['square'], 64],
-    [['5', 'exp', '3'], 5000], [['second', 'square', '1', '6'], 4], [['frac', '3', 'down', '8'], 0.375], [['minus', '2'], -2],
+    [['5', 'exp', '3'], 5000], [['root', '1', '6'], 4], [['second', 'power'], 0.25], [['second', 'square'], 1 / 64], [['5', 'second', 'percent'], 120], [['frac', '3', 'down', '8'], 0.375], [['minus', '2'], -2],
   ];
   let n = 0;
   for (const [ids, want] of cases) {
@@ -61,8 +61,8 @@ async function clicked() {
     if (now === n) await press('clear');
     n = now;
   }
-  // Speichern: nach dem Pfeil tragen die Tasten Buchstaben, x ist A
-  await press('4', '2', 'second', 'vars', 'x');
+  // Speichern: nach dem Pfeil tragen die Tasten Buchstaben, √ ist A
+  await press('4', '2', 'second', 'exp', 'root');
   await page.waitForTimeout(400);
   check('Speichern in A', (await saved(page)).vars.A?.latex, '42');
   // Klick auf ein Kästchen
@@ -79,8 +79,8 @@ async function clicked() {
   check('↑ wählt die letzte Rechnung', await page.locator('.entry[aria-selected=true]').count(), 1);
   await press('clear');
   check('↑ überschreibt nichts', await value(page), '777');
-  // Drehen: die letzte Stelle um zwei hoch
-  await press('soft:2', 'up', 'up', 'ok');
+  // Zahl verstellen steht hinter „Mehr“: die letzte Stelle um zwei hoch
+  await press('soft:3', 'down', 'ok', 'up', 'up', 'ok');
   check('Drehen', await value(page), '779');
   // Schnelles Klicken verschluckt nichts
   const cdp = await page.context().newCDPSession(page);
@@ -112,16 +112,16 @@ async function areas() {
   await area('solve');
   await page.keyboard.type('abs(x-3)=5');
   await page.keyboard.press('Enter');
-  await row(page, 'x').first().waitFor();
+  await page.locator('.solve .line .end').first().waitFor();
   check('Lösen Betrag', await page.locator('.solve .line').count(), 2);
   await press('clear', 'clear');
   await page.keyboard.type('sqrt(x)=3');
   check('= hinter der Wurzel', await value(page), (v) => /\\sqrt\{?x\}?=3/.test(v));
   await press('clear');
-  await press('second', 'square', 'x', 'equals', '3');
+  await press('root', 'x', 'equals', '3');
   check('= verlässt die Wurzel', await value(page), (v) => /\\sqrt\{?x\}?=3/.test(v));
   // System: x+y=5, x−y=1. Die zweite Gleichung kommt über die Funktionstaste dazu, ein Ergebnis wandert ins Rechnen.
-  await press('clear', 'x', 'plus', 'second', 'x', 'equals', '5', 'soft:2');
+  await press('clear', 'x', 'plus', 'second', 'x', 'equals', '5', 'soft:3');
   await page.waitForTimeout(250);
   await press('x', 'minus', 'second', 'x', 'equals', '1', 'ok');
   await row(page, 'y').waitFor();
@@ -134,13 +134,13 @@ async function areas() {
   const input = (name) => page.locator('.base', { hasText: name }).locator('input');
   await input('Dez').fill('300');
   check('Hex behält den alten Wert', await input('Hex').inputValue(), 'B6');
-  await press('soft:5', 'soft:3');
+  await press('soft:3', 'down', 'down', 'ok');
   await input('Dez').fill('-56');
-  await press('soft:2');
+  await press('soft:3', 'down', 'ok');
   check('Vorzeichen bleibt', [await input('Dez').inputValue(), await page.locator('.bits button').count()], ['−56', 16]);
   await press('sin');
   check('sin schreibt nicht ins Zahlenfeld', await input('Dez').inputValue(), '−56');
-  await press('clear', 'down', 'tan', 'x', 'soft:5', 'soft:0', '3', 'equals');
+  await press('clear', 'up', 'frac', 'root', 'soft:0', '3', 'equals');
   check('FA AND 3 mit den Tasten A bis F', await input('Dez').inputValue(), '2');
 
   await area('python');
@@ -149,7 +149,7 @@ async function areas() {
   await press('clear');
   await page.waitForTimeout(100);
   check('AC leert', await editor.inputValue(), '');
-  await press('undo');
+  await press('second', 'back');
   check('↶ holt das Programm zurück', await editor.inputValue(), (v) => v.includes('ggT'));
   await page.keyboard.press('Escape');
   check('Esc löscht nichts', await editor.inputValue(), (v) => v.includes('ggT'));
@@ -169,11 +169,14 @@ async function areas() {
   await page.locator('[data-at="0,4"]').fill('7');
   await page.waitForTimeout(400);
   await page.reload();
+  await page.waitForSelector('math-field');
+  check('Kalkül startet im Rechnen', await page.locator('.state b').innerText(), 'Rechnen');
+  await press('menu', 'ok');
   await page.waitForSelector('[data-at="0,4"]');
   check('Matrix bleibt nach Neuladen', await page.locator('[data-at="0,4"]').inputValue(), '7');
   await press('soft:1', 'left', 'left', 'left', 'ok', 'soft:2');
-  await row(page, 'Ergebnis').waitFor({ timeout: 30000 });
-  check('A·B', await row(page, 'Ergebnis').innerText(), (v) => v.replace(/\s/g, '').includes('5') && v.includes('10'));
+  await page.locator('.matrix .result .line').waitFor({ timeout: 30000 });
+  check('A·B', await page.locator('.matrix .result .line').innerText(), (v) => v.replace(/\s/g, '').includes('5') && v.includes('10'));
   check('Bereiche keine Fehler in der Konsole', errors, []);
   await browser.close();
 }
@@ -192,10 +195,10 @@ async function fresh() {
   await page.waitForTimeout(300);
   check('Statistik über die Tasten', await text(), (v) => /Mittelwert[^\d]*4/.test(v) && v.includes('1,632993162'));
   await area('units');
-  await press('2', 'soft:4');
+  await press('2', 'soft:3', 'down', 'ok');
   await page.waitForTimeout(200);
-  check('F5 kopiert die Umrechnung', (await page.evaluate(() => navigator.clipboard.readText())).replace(',', '.'), (v) => Number(v) > 0);
-  await press('soft:0');
+  check('Mehr kopiert die Umrechnung', (await page.evaluate(() => navigator.clipboard.readText())).replace(',', '.'), (v) => Number(v) > 0);
+  await press('soft:3', 'ok');
   await page.waitForTimeout(300);
   check('Einheit in Rechnen', await value(page), (v) => v.length > 0);
   await press('clear');
@@ -208,12 +211,20 @@ async function fresh() {
   // Formel ausrechnen: Rabatt, 80 und 25 % ergeben 60.
   await area('formulas');
   await page.waitForTimeout(300);
+  await press('ok');
+  await page.waitForTimeout(300);
   await press('down', 'down', 'ok');
   await page.waitForTimeout(300);
   await press('8', '0', 'down', '2', '5');
   await page.waitForTimeout(400);
   check('Formel rechnet mit', await text(), (v) => /\b60\b/.test(v));
-  await area('calc');
+  await press('home');
+  // Eine Gleichung steht mit ihren Lösungen im Verlauf
+  await page.keyboard.type('x^2-5x+6=0');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => /3/.test(document.querySelector('.entry.last .r')?.innerText ?? ''), null, { timeout: 20000 }).catch(() => {});
+  check('Gleichung im Verlauf', (await saved(page)).entries.at(-1).latex?.replace(/\\;|\s/g, ''), 'x=2;x=3');
+  check('kein Blatt geht auf', await page.locator('.sheet').count(), 0);
   // Einheiten, Weg und Einblick
   await page.keyboard.type('120km/h->m/s');
   await page.keyboard.press('Enter');
@@ -224,14 +235,14 @@ async function fresh() {
   await press('soft:0');
   await page.waitForFunction(() => /1\s+von\s+\d/.test(document.querySelector('.sheet')?.innerText ?? ''), null, { timeout: 9000 }).catch(() => {});
   check('Weg öffnet den Lösungsweg', await page.locator('.sheet').innerText(), (v) => /von \d/.test(v));
-  await press('clear', 'soft:1');
+  await press('clear', 'soft:3', 'ok');
   await page.waitForTimeout(1500);
   check('Einblick zeigt etwas zum Ergebnis', (await page.locator('.sheet').innerText()).length, (n) => n > 60);
   await press('clear');
   // Mit Tab erreichte Schaltfläche und Enter
   await area('solve');
   await page.keyboard.type('x+1=3');
-  await page.locator('.softbar button').first().focus();
+  await page.locator('.mode').first().focus();
   await page.keyboard.press('Enter');
   await row(page, 'x').first().waitFor();
   check('Neue Bereiche keine Fehler in der Konsole', errors, []);
@@ -240,7 +251,7 @@ async function fresh() {
 
 /** Sofort nach dem Start gerechnet: die Näherung wird exakt, sobald der Kern bereit ist. */
 async function early() {
-  const { browser, page, errors } = await open({ url, engine: false });
+  const { browser, page, press, area, errors } = await open({ url, engine: false });
   await page.keyboard.type('1/3+1/6');
   await page.keyboard.press('Enter');
   await page.waitForSelector('.entry');
@@ -254,17 +265,22 @@ async function early() {
   await page.keyboard.type('Ans^2');
   await page.keyboard.press('Enter');
   check('Ans ist exakt', await result(page, 2), 8);
+  // Direkt nach dem Wechsel zum Rechnen darf kein Tastendruck verloren gehen.
+  for (const from of ['units', 'formulas', 'stats']) {
+    await area(from);
+    await press('home');
+    await page.keyboard.type('12+34');
+    await page.waitForTimeout(100);
+    check(`sofort lostippen nach ${from}`, await page.evaluate(() => document.querySelector('math-field').value), '12+34');
+    await press('clear');
+  }
   check('Start keine Fehler in der Konsole', errors, []);
   await browser.close();
 }
 
-/** Begrüßung, Einstellungen, Sprache, Zahlenformat, Speicher M und Sicherung. */
+/** Einstellungen, Sprache, Zahlenformat, Speicher M und Sicherung. */
 async function system() {
-  const { browser, page, press, area, errors } = await open({ url, locale: 'en-US', welcome: true });
-  check('Begrüßung auf Englisch', await page.locator('.welcome p').innerText(), (v) => v.startsWith('Everything works'));
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(150);
-  check('Enter schließt die Begrüßung', await page.locator('.sheet').count(), 0);
+  const { browser, page, press, area, errors } = await open({ url, locale: 'en-US' });
   check('die Sprache bleibt', await page.evaluate(() => document.documentElement.lang), 'en');
   await page.keyboard.type('gcd(12,18)+1.5');
   await page.keyboard.press('Enter');
@@ -272,11 +288,14 @@ async function system() {
   check('gespeichert wird neutral', (await saved(page)).entries[0].input, (v) => v.includes('12;18') && v.includes('1{,}5'));
   await press('1', ',', '5', 'equals');
   check('Kommataste schreibt den Punkt', await result(page, 1), 1.5);
-  await press('second', 'fact', '5', 'ok', '2', 'equals');
-  check('nCr über die Tasten', await result(page, 2), 10);
-  await press('vars', 'soft:3');
+  await press('search');
+  await page.keyboard.type('nCr');
+  await page.waitForTimeout(100);
+  await press('ok', '5', 'ok', '2', 'equals');
+  check('nCr über die Suche', await result(page, 2), 10);
+  await press('second', 'ans', 'soft:3', 'ok');
   await page.waitForTimeout(300);
-  await press('soft:3');
+  await press('soft:3', 'ok');
   await page.waitForTimeout(300);
   check('M+ zweimal', (await saved(page)).vars.M?.latex, '20');
   await page.keyboard.press('Escape');
@@ -299,12 +318,12 @@ async function system() {
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Sicherung speichern' }).click()]);
   const path = await file.path();
   await page.getByRole('button', { name: 'Alles zurücksetzen' }).click();
-  await Promise.all([page.waitForEvent('load'), press('soft:5')]);
+  await Promise.all([page.waitForEvent('load'), press('soft:3')]);
   await page.waitForTimeout(500);
   check('Zurücksetzen leert alles', (await saved(page)).entries.length, 0);
   await page.keyboard.press('Control+,');
   await page.locator('input[type=file]').setInputFiles(path);
-  await Promise.all([page.waitForEvent('load'), press('soft:5')]);
+  await Promise.all([page.waitForEvent('load'), press('soft:3')]);
   await page.waitForTimeout(500);
   check('Sicherung bringt alles zurück', [(await saved(page)).entries.length, (await saved(page)).vars.M?.latex, (await saved(page)).lang], [3, '20', 'de']);
   check('System keine Fehler in der Konsole', errors, []);
@@ -358,30 +377,29 @@ async function buttons() {
       await press('soft:0');
       await page.waitForTimeout(200);
       check('F1 führt im Graph in die Funktion', await page.evaluate(() => document.activeElement?.localName), 'math-field');
-      await press('soft:5');
+      await press('soft:0');
     } else if (title === 'Tabelle') {
-      // ↑/↓ blättert endlos durch die Werte; in den Kopf führt F2.
+      // ↑/↓ blättert endlos durch die Werte; in den Kopf führt F1.
       const at = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
-      await press('soft:1');
+      await press('soft:0');
       const seen = [await at()];
-      for (const k of [...Array(8).fill('right'), ...Array(20).fill('left')]) { await press(k); seen.push(await at()); }
-      check('F2 führt in der Tabelle in den Kopf', ['Funktion f', 'Funktion g', 'Schritt'].filter((n) => !seen.includes(n)), []);
-      await press('down');
+      for (const k of [...Array(8).fill('right'), ...Array(20).fill('left'), 'up', 'right']) { await press(k); seen.push(await at()); }
+      check('F1 führt in der Tabelle in den Kopf', ['Funktion f', 'Funktion g', 'Start', 'Schritt'].filter((n) => !seen.includes(n)), []);
+      await press('down', 'down');
       check('↓ führt zurück in die Werte', await at(), 'Eigener x-Wert');
     } else if (title === 'Formeln') {
-      // ↑/↓ geht durch die Formeln; mit ← kommt man auf die Skala der Gruppen und wechselt sie dort mit ↑/↓.
-      const group = () => page.locator('.view [role=option][aria-selected=true]').first().innerText();
-      const rows = await page.locator('.view button').count();
-      const seen = new Set();
-      for (let k = 0; k <= rows; k++) { seen.add(await page.evaluate(() => document.activeElement?.innerText)); await press('down'); }
-      check('↓ erreicht jede Formel der Gruppe', seen.size, (n) => n >= rows);
-      const groups = new Set();
-      await press('left');
-      for (let k = 0; k < 14; k++) { groups.add(await group()); await press('down'); }
-      check('Die Skala erreicht jede Gruppe', groups.size, 12);
+      // Erst die Gruppe, dann die Formel; AC geht eine Stufe zurück.
+      await walk('Formelgruppen');
+      await page.locator('.tiles button').first().focus();
+      await press('ok');
+      await page.waitForTimeout(150);
+      await walk('Formeln einer Gruppe');
+      await press('clear');
+      await page.waitForTimeout(150);
+      check('AC führt zurück zu den Gruppen', await page.locator('.tiles button').count(), (n) => n > 8);
     } else if (id !== ',') await walk(title);
   }
-  for (const [name, ids] of [['Einstellungen', ['menu', 'soft:4']], ['Verlauf', ['menu', 'soft:1']], ['Variablen', ['vars']], ['Suche', ['search']]]) {
+  for (const [name, ids] of [['Einstellungen', ['second', 'menu']], ['Verlauf', ['second', 'home']], ['Variablen', ['second', 'ans']], ['Suche', ['search']]]) {
     await press(...ids);
     await page.waitForTimeout(200);
     await walk(name);

@@ -10,15 +10,15 @@ import { readValue } from '../../core/values';
 import type { Answer, Solved } from '../../engine/client';
 import { t } from '../../i18n';
 import { openMode } from '../act';
-import { type Axis, type Camera, curve as trail, framed, glide, gridStep, home, minorSteps, pan, readWheel, settledAt, type Size, toPixel, toWorld, zoomAt } from '../camera';
-import { focusNow } from '../field';
+import { type Axis, type Camera, curve as trail, framed, glide, gridStep, home, pan, readWheel, settledAt, type Size, toPixel, toWorld, zoomAt } from '../camera';
+import { focusNow, resetTyping } from '../field';
 import { focusStop } from '../nav';
 import { Line } from '../kit';
 import { MathInput, readLatex } from '../MathInput';
 import { type Soft, type SoftKeys, useSoft } from '../soft';
 import { angle, engine, engineState, env, functions, persisted, say, screenTheme, sheet, tilt } from '../state';
 import { subject } from '../subject';
-import { getField, onCommand, textField } from '../target';
+import { getField, onCommand, setField, textField } from '../target';
 import { Tex } from '../Tex';
 import { Field } from './parts';
 import './graph.css';
@@ -26,7 +26,7 @@ import './graph.css';
 const NAMES = ['f', 'g', 'h', 'k'];
 const MOST = 4;
 type Relation = '' | '>' | '<';
-type View = 'main' | 'input' | 'zoom' | 'points' | 'area' | 'sliders' | 'more';
+type View = 'main' | 'input' | 'zoom' | 'points' | 'area' | 'sliders';
 interface Knob { v: number; r: number }
 interface Setup { derive: number[]; shade: Relation[]; tangent: boolean; knobs: Record<string, Knob> }
 const setup = persisted<Setup>('graph', { derive: [], shade: [], tangent: false, knobs: {} });
@@ -146,7 +146,7 @@ const region = computed(() => {
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 let now: Camera | null = null;
 let goal: Camera | null = null;
-interface Stage { size: Size; go: (to: Camera, smooth?: boolean) => void; picture: () => Promise<Blob> }
+interface Stage { size: Size; top: number; go: (to: Camera, smooth?: boolean) => void; draw: (bases: number[]) => void; picture: () => Promise<Blob> }
 let stage: Stage | null = null;
 
 const bake = (e: Expr) => put(e, Object.fromEntries([...letters(e)].map((n) => [n, number(live[n] ?? 1)])));
@@ -166,6 +166,8 @@ function hatch(ctx: CanvasRenderingContext2D, shape: Path2D, size: Size, color: 
   ctx.restore();
 }
 
+const fitted = (curves: Curve[], size: Size, top: number) => framed(fit(curves.filter((k) => !k.derived).map((k) => k.f), size.w / (size.h - top)), size, top);
+
 function mount(c: HTMLCanvasElement): () => void {
   const ctx = c.getContext('2d')!;
   let size: Size = { w: 1, h: 1 };
@@ -174,9 +176,10 @@ function mount(c: HTMLCanvasElement): () => void {
   let last = 0;
   let version = 0;
   let paths: { stamp: string; parts: [number, number][][][] } = { stamp: '', parts: [] };
-  const born = performance.now();
+  /** Welche Kurven sich gerade von links nach rechts zeichnen (null: alle) und seit wann. */
+  let drawing: { bases: number[] | null; since: number } | null = { bases: null, since: 0 };
 
-  const paint = (to: CanvasRenderingContext2D, reveal: number) => {
+  const paint = (to: CanvasRenderingContext2D, reveal: number, bases: number[] | null) => {
     const g = to;
     const cam = now!;
     const css = getComputedStyle(c);
@@ -250,7 +253,7 @@ function mount(c: HTMLCanvasElement): () => void {
       });
     }
 
-    // Achsen mit Teilstrichen; wandert eine Achse aus dem Bild, bleibt ihre Skala am Rand stehen.
+    // Wandert eine Achse aus dem Bild, bleiben ihre Zahlen am Rand stehen.
     const zero = at(0, 0);
     const ax = crisp(Math.max(0, Math.min(size.w - hair, zero.px)));
     const ay = crisp(Math.max(0, Math.min(size.h - hair, zero.py)));
@@ -260,11 +263,6 @@ function mount(c: HTMLCanvasElement): () => void {
     g.beginPath();
     g.moveTo(0, ay); g.lineTo(size.w, ay);
     g.moveTo(ax, 0); g.lineTo(ax, size.h);
-    const mx = minorSteps(stepX);
-    const my = minorSteps(stepY);
-    const long = (k: number, n: number) => (k % n === 0 ? 7 : n === 10 && k % 5 === 0 ? 5 : 3);
-    if (stepX / mx / cam.sx > 3.5) for (const k of all(from.x, end.x, stepX / mx)) { const x = crisp(at((k * stepX) / mx, 0).px); g.moveTo(x, ay); g.lineTo(x, ay + up * long(k, mx)); }
-    if (stepY / my / cam.sy > 3.5) for (const k of all(from.y, end.y, stepY / my)) { const y = crisp(at(0, (k * stepY) / my).py); g.moveTo(ax, y); g.lineTo(ax + out * long(k, my), y); }
     g.stroke();
     g.lineJoin = 'round';
     const write = (s: string, x: number, y: number, fill = soft) => { g.lineWidth = 3.5; g.strokeStyle = paper; g.strokeText(s, x, y); g.fillStyle = fill; g.fillText(s, x, y); };
@@ -273,25 +271,24 @@ function mount(c: HTMLCanvasElement): () => void {
       const s = tick(k * stepX);
       const { px } = at(k * stepX, 0);
       const half = g.measureText(s).width / 2 + 3;
-      if (k && px > half && px < size.w - half) write(s, px, up > 0 ? ay + font + 8 : ay - 11);
+      if (k && px > half && px < size.w - half) write(s, px, up > 0 ? ay + font + 4 : ay - 7);
     }
     g.textAlign = out > 0 ? 'left' : 'right';
-    for (const k of ys) { const { py } = at(0, k * stepY); if (k && py > font && py < size.h - 4) write(tick(k * stepY), ax + out * 11, py + font * 0.35); }
+    for (const k of ys) { const { py } = at(0, k * stepY); if (k && py > font && py < size.h - 4) write(tick(k * stepY), ax + out * 6, py + font * 0.35); }
 
-    g.save();
-    if (reveal < 1) { g.beginPath(); g.rect(0, 0, size.w * reveal, size.h); g.clip(); }
     const mine = index();
     const bold = Math.min(3, Math.max(1.8, size.w / 190));
     curves.forEach((k, i) => {
+      g.save();
+      if (reveal < 1 && (!bases || bases.includes(k.base))) { g.beginPath(); g.rect(0, 0, size.w * reveal, size.h); g.clip(); }
       g.strokeStyle = color(`plot${k.base + 1}`);
       g.lineWidth = i === mine ? bold + 0.5 : bold - 0.3;
       g.setLineDash(k.derived ? [7, 4] : []);
       g.beginPath();
       for (const p of paths.parts[i]!) p.forEach(([x, y], n) => (n ? g.lineTo(x, y) : g.moveTo(x, y)));
       g.stroke();
+      g.restore();
     });
-    g.setLineDash([]);
-    g.restore();
 
     const ring = (x: number, y: number, radius: number, edge: string, width: number) => { g.beginPath(); g.arc(x, y, radius, 0, 7); g.fillStyle = paper; g.fill(); g.strokeStyle = edge; g.lineWidth = width; g.stroke(); };
     if (reveal >= 1) for (const m of points.peek()) if (m.kind !== 'intercept') { const p = at(m.x, m.y); if (p.py > -9 && p.py < size.h + 9) ring(p.px, p.py, 3, on(m, mine) ? ink : soft, 1.4); }
@@ -339,22 +336,29 @@ function mount(c: HTMLCanvasElement): () => void {
     if (size.w < 2 || !now || !goal) return;
     const dt = Math.min(50, last ? time - last : 16);
     if (now !== goal) now = settledAt(now, goal, size) ? goal : glide(now, goal, 1 - Math.exp(-dt / 65));
-    const p = calm() ? 1 : Math.min(1, (performance.now() - born) / 520);
-    paint(ctx, 1 - (1 - p) ** 3);
+    if (drawing && !drawing.since) drawing.since = performance.now();
+    const p = !drawing || calm() ? 1 : Math.min(1, (performance.now() - drawing.since) / 340);
+    paint(ctx, 1 - (1 - p) ** 2, drawing?.bases ?? null);
+    if (p === 1) drawing = null;
     last = now !== goal || p < 1 ? time : 0;
     if (last) schedule();
   };
   const schedule = () => { frame ||= requestAnimationFrame(loop); };
+  /** So hoch liegt der Funktionsterm über der Zeichenfläche. */
+  const top = () => parseFloat(getComputedStyle(c).fontSize) * 2.4;
   const later = () => { clearTimeout(idle); idle = window.setTimeout(find, 110); };
   const go = (to: Camera, smooth = true) => {
     goal = to;
+    drawing = null;
     if (!smooth || calm()) now = to;
     schedule();
     later();
   };
   stage = {
     get size() { return size; },
+    get top() { return top(); },
     go,
+    draw: (bases) => { drawing = { bases, since: 0 }; schedule(); },
     // Mit Hintergrund, sonst ist das Bild in anderen Programmen durchsichtig.
     picture: () => {
       const copy = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height });
@@ -377,7 +381,7 @@ function mount(c: HTMLCanvasElement): () => void {
     c.height = exact(box?.blockSize, (tilt.value ? size.h : css.height) * devicePixelRatio);
     if (!goal) {
       const { curves } = model.peek();
-      goal = curves.length ? framed(fit(curves.filter((k) => !k.derived).map((k) => k.f), size.w / size.h), size) : home(size);
+      goal = curves.length ? fitted(curves, size, top()) : home(size);
     }
     now ??= goal;
     cancelAnimationFrame(frame);
@@ -515,9 +519,9 @@ function zoom(factor: number): void {
   const [px, py] = p.px > 0 && p.px < size.w && p.py > 0 && p.py < size.h ? [p.px, p.py] : center();
   go(zoomAt(goal!, size, px, py, factor, axis.peek()));
 }
-function fitAll(): void {
-  const fs = model.peek().curves.filter((c) => !c.derived).map((c) => c.f);
-  stage?.go(fs.length ? framed(fit(fs, stage.size.w / stage.size.h), stage.size) : home(stage.size));
+function fitAll(smooth = true): void {
+  const { curves } = model.peek();
+  stage?.go(curves.length ? fitted(curves, stage.size, stage.top) : home(stage.size), smooth);
 }
 /** Nach der Eingabe: Liegt die Kurve ganz außerhalb, kommt sie von selbst ins Bild. */
 function showTerm(base: number): void {
@@ -527,7 +531,21 @@ function showTerm(base: number): void {
   if (index() !== i) trace.value = { curve: i, x: trace.peek().x, at: null };
   const { size } = stage;
   const seen = Array.from({ length: 60 }, (_, k) => toWorld(goal!, size, ((k + 0.5) / 60) * size.w, 0).x).filter((x) => { const { py } = toPixel(goal!, size, x, curves[i]!.f(x)); return py > 0 && py < size.h; });
-  if (seen.length < 3) fitAll();
+  if (seen.length < 3) fitAll(false);
+}
+/** Die Terme, wie sie zuletzt fertig gezeichnet waren. */
+let drawn: string[] = [];
+let finishedAt = 0;
+/** Eingabe beenden: Was neu ist, kommt ins Bild und zeichnet sich einmal. */
+function finish(): void {
+  const all = functions.peek();
+  const fresh = all.flatMap((f, i) => (f.trim() && f !== drawn[i] ? [i] : []));
+  drawn = all;
+  finishedAt = performance.now();
+  view.value = 'main';
+  if (!fresh.length) return;
+  showTerm(fresh.at(-1)!);
+  stage?.draw(fresh);
 }
 function square(): void {
   const { sx, sy } = goal!;
@@ -627,7 +645,7 @@ function Reading() {
     const wait = setTimeout(() => void calculate({ t: 'diff', x: bake(current()!.expr), v: 'x', k: 1 }, 'graph-formula').then((r) => { if (r.ok && r.latex) formulas.value = { ...formulas.peek(), [key]: r.latex }; }), 150);
     return () => clearTimeout(wait);
   }, [key, engineState.value]);
-  if (!c) return <div class="reading"><p class="note">{t('Gib eine Funktion ein. F1 führt zur Eingabe.')}</p></div>;
+  if (!c) return <div class="reading" />;
   const raw = at?.y ?? c.f(x);
   const y = Math.abs(raw) < (goal?.sy ?? 0) * 1e-7 ? 0 : raw;
   // An einer Stelle kann mehreres zusammenkommen, zum Beispiel Nullstelle und Wendepunkt.
@@ -636,9 +654,10 @@ function Reading() {
   const formula = formulas.value[key];
   return (
     <div class="reading" role="status" style={{ '--plot': `var(--plot${c.base + 1})` }}>
-      <div><small>x</small><b>{show(x, 7)}</b></div>
-      <div><small><i>{c.name}(x)</i><em>{names.join(', ')}</em></small><b>{Number.isFinite(y) ? show(y, 7) : <span class="none">{t('nicht definiert')}</span>}</b></div>
-      {setup.value.tangent && <p>{line ? <>{t('Steigung')} <b>{show(line.m, 5)}</b><span>{t('Tangente')} {straight(line.m, line.b)}</span></> : t('Hier gibt es keine eindeutige Tangente.')}</p>}
+      <span><i>x</i>{show(x)}</span>
+      <span class="y"><i>{c.name}(x)</i>{Number.isFinite(y) ? show(y) : t('nicht definiert')}</span>
+      <em>{names.join(', ')}</em>
+      {setup.value.tangent && <p>{line ? <>{t('Steigung')} <b>{show(line.m, 5)}</b><b class="end">{straight(line.m, line.b)}</b></> : t('Hier gibt es keine eindeutige Tangente.')}</p>}
       {formula && <p><Tex>{`${NAMES[c.base]}'(x)=${formula}`}</Tex></p>}
     </div>
   );
@@ -662,6 +681,8 @@ function Points() {
     const wait = setTimeout(() => void prove(all, () => alive), 200);
     return () => { alive = false; clearTimeout(wait); engine.cancel('graph'); };
   }, [points.value, filter.value, engineState.value]);
+  // Exakte Werte machen Zeilen höher; die gewählte bleibt trotzdem im Bild.
+  useEffect(() => { box.current?.querySelector('.line[aria-current]')?.scrollIntoView({ block: 'nearest' }); }, [proofs.value]);
   // Beim Durchgehen zeigt die Haarlinie schon, welcher Punkt gemeint ist.
   const look = (e: FocusEvent) => { const m = all[[...box.current!.querySelectorAll('.line')].indexOf(e.target as Element)]; if (m) jump(m); };
   const value = (v: number, latex?: string) => (latex ? <Tex>{latex}</Tex> : <>{show(v)}</>);
@@ -671,11 +692,11 @@ function Points() {
         const p = proofs.value[id(m)];
         return (
           <Line key={id(m)} current={!!trace.value.at && id(trace.value.at) === id(m)} onClick={() => { jump(m); view.value = 'main'; }} end={<span class="spot">{value(m.x, p?.x)}<i>|</i>{value(m.y, p?.y)}</span>}>
-            <b style={{ color: `var(--plot${curves[m.curve]!.base + 1})` }}>{curves[m.curve]!.name}{m.other !== undefined && `, ${curves[m.other]!.name}`}</b><span>{KIND[m.kind]()}</span>
+            {curves.length > 1 && <b style={{ color: `var(--plot${curves[m.curve]!.base + 1})` }}>{curves[m.curve]!.name}{m.other !== undefined && `, ${curves[m.other]!.name}`}</b>}<span>{KIND[m.kind]()}</span>
           </Line>
         );
       })}
-      {!all.length && <p class="empty">{t('In diesem Ausschnitt gibt es keine. „Passend“ im Zoom zeigt alle wichtigen Punkte.')}</p>}
+      {!all.length && <p class="empty">{t('Hier gibt es keine besonderen Punkte')}</p>}
     </div>
   );
 }
@@ -699,23 +720,17 @@ function Measure() {
     }, 250);
     return () => { alive = false; clearTimeout(wait); engine.cancel('graph'); };
   }, [key, engineState.value]);
-  if (!r || !b) return <div class="measure"><p class="note">{t('Gib eine Funktion ein. F1 führt zur Eingabe.')}</p></div>;
+  if (!r || !b) return null;
   const exact = wholeArea.value?.key === key && !/^\d*$/.test(wholeArea.value.latex) ? wholeArea.value.latex : null;
-  const say_ = { a: show(r.above), b: show(r.below), i: show(r.integral), f: r.f.name, g: r.g?.name ?? '' };
-  const why = r.status === 'gap' ? t('Die Kurve ist zwischen den Grenzen nicht überall definiert.')
-    : r.status === 'infinite' ? t('Zwischen den Grenzen liegt ein Pol, die Fläche ist nicht endlich.')
-    : r.lo === r.hi ? t('Beide Grenzen liegen aufeinander. Schiebe eine mit ← und →.')
-    : r.g ? (r.above && r.below ? t('Die Kurven kreuzen sich. Alle Stücke zählen positiv.') : r.below ? t('{g} liegt über {f}.', say_) : t('{f} liegt über {g}.', say_))
-    : r.above && r.below ? t('Darüber {a}, darunter {b}. Das Integral zieht den unteren Teil ab: {i}', say_)
-    : r.below ? t('Alles liegt unter der Achse, darum ist das Integral negativ: {i}', say_) : t('Alles liegt über der Achse. Fläche und Integral sind gleich.');
+  const why = r.status === 'gap' ? t('Die Kurve ist zwischen den Grenzen nicht überall definiert.') : r.status === 'infinite' ? t('Zwischen den Grenzen liegt ein Pol, die Fläche ist nicht endlich.') : null;
   return (
     <div class="measure" role="status">
       <div class="ends">
         {(['a', 'b'] as const).map((n) => <span key={n} class={b.hand === n ? 'hand' : ''} onClick={() => (bounds.value = { ...b, hand: n })}><i>{n}</i>{show(b[n])}</span>)}
-        <em style={{ color: `var(--plot${r.f.base + 1})` }}>{r.g ? t('{f} und {g}', say_) : t('{f} und x-Achse', say_)}</em>
+        {pairs.value.length > 1 && <em style={{ color: `var(--plot${r.f.base + 1})` }}>{r.g ? t('{f} und {g}', { f: r.f.name, g: r.g.name }) : t('{f} und x-Achse', { f: r.f.name })}</em>}
       </div>
-      <div class="total"><b>{r.status === 'ok' ? show(r.total, 8) : '–'}</b>{exact && <Tex>{`=${exact}`}</Tex>}</div>
-      <p>{why}</p>
+      <div class="total"><small>{t('Fläche')}</small><b>{r.status === 'ok' ? show(r.total, 8) : '–'}</b>{exact && <Tex>{`=${exact}`}</Tex>}</div>
+      {why ? <p>{why}</p> : !r.g && show(r.integral) !== show(r.total) && <p>{t('Integral')} {show(r.integral)}</p>}
     </div>
   );
 }
@@ -763,7 +778,7 @@ function KnobRow({ n }: { n: string }) {
       <b>{n}</b>
       <span class="amount">{edit ? <Field value={edit.text} number={false} label={t('Wert für {n}', { n })} onInput={(text) => (typing.value = { n, text })} /> : show(v, running.value === n ? 3 : 6)}</span>
       <span class="track" onPointerDown={drag} onPointerMove={drag}><i style={{ left: `${((v / r + 1) / 2) * 100}%` }} /></span>
-      <small><span>−{show(r)}</span><span>0</span><span>{show(r)}</span></small>
+      <small><span>−{show(r)}</span><span>{show(r)}</span></small>
     </div>
   );
 }
@@ -772,7 +787,6 @@ function Knobs() {
   return (
     <div class="rows knobs">
       {all.map((n) => <KnobRow n={n} key={n} />)}
-      {!all.length && <p class="empty">{t('Schreibe Buchstaben in eine Funktion, zum Beispiel a·sin(b·x). Hier stellst du sie dann ein.')}</p>}
     </div>
   );
 }
@@ -803,6 +817,43 @@ function focusTerm(i: number, left = 30): void {
   if (f) focusNow(f);
   if (editing() !== i && left > 0 && view.peek() === 'input') requestAnimationFrame(() => focusTerm(i, left - 1));
 }
+/** Der Term, den Lostippen gerade ersetzt hat. */
+let replaced: { i: number; term: string } | null = null;
+let disarm = () => {};
+/** Außerhalb der Eingabe beginnt Lostippen eine neue Funktion an Stelle der gewählten; ↶ holt die alte zurück. */
+function aim(i: number): void {
+  disarm();
+  const f = document.querySelectorAll<MathfieldElement>('.graph .term math-field')[i];
+  setField(f ?? null);
+  if (!f) return;
+  // Alle Tasten holen sich vor dem Schreiben mit focus() das Feld. Nur dort ist sicher, dass wirklich getippt wird.
+  f.focus = () => {
+    disarm();
+    replaced = { i, term: functions.peek()[i] ?? '' };
+    row.value = i;
+    view.value = 'input';
+    resetTyping();
+    f.executeCommand('selectAll');
+    f.executeCommand('deleteBackward');
+    f.focus();
+  };
+  disarm = () => { delete (f as Partial<MathfieldElement>).focus; disarm = () => {}; };
+}
+/** Mit der Taste in die Eingabe: Der Cursor steht am Ende, damit man den Term ändern kann. */
+function edit(): void {
+  disarm();
+  row.value = current()?.base ?? 0;
+  getField()?.executeCommand('moveToMathfieldEnd');
+  view.value = 'input';
+}
+/** Ein Rechenzeichen oder eine Hochzahl setzt wie nach einem Ergebnis den alten Term fort. */
+function typed(i: number, v: string): void {
+  const old = replaced?.i === i ? replaced.term : '';
+  if (v) replaced = null;
+  const power = /^\\placeholder\{\}(\^(?:\d|\{-?\d+\}))$/.exec(v)?.[1];
+  setTerm(i, !old || !v ? v : /^(\+|\\cdot|\\div)\s*$/.test(v) ? old + v : power ? `\\left(${old}\\right)${power}` : v);
+}
+
 /** Nummer des Eingabefelds, in dem der Cursor steht. */
 const editing = () => [...document.querySelectorAll('.graph .term')].findIndex((e) => e.contains(document.activeElement));
 
@@ -827,18 +878,20 @@ export function Graph() {
   const { derive, shade } = setup.value;
 
   useEffect(() => mount(canvas.current!), []);
-  useEffect(() => { if (functions.value.every((f) => !f.trim())) view.value = 'input'; return () => { running.value = null; typing.value = null; view.value = 'main'; }; }, []);
+  useEffect(() => { drawn = functions.peek(); if (drawn.every((f) => !f.trim())) [row.value, view.value] = [0, 'input']; return () => { running.value = null; typing.value = null; view.value = 'main'; }; }, []);
   // Der Cursor steht in jeder Ansicht dort, wo ihre Tasten wirken.
   useEffect(() => {
     if (sheet.value) return;
     const root = canvas.current!.closest('.graph')!;
     const wait = requestAnimationFrame(() => {
       if (view.peek() !== v) return;
-      if (v === 'input') { if (editing() < 0) focusTerm(Math.min(base, functions.value.length - 1)); }
+      if (v === 'input') { if (editing() < 0) focusTerm(Math.min(row.peek(), functions.value.length - 1)); }
       else focusStop(v === 'points' || v === 'sliders' ? (root.querySelector<HTMLElement>('.line[aria-current]') ?? root.querySelectorAll<HTMLElement>('.line')[nearestPoint()] ?? root.querySelector<HTMLElement>('.knob') ?? canvas.current!) : canvas.current!);
     });
     return () => cancelAnimationFrame(wait);
   }, [v, sheet.value === null]);
+  // In Reglern und Fläche gehört eine Ziffer nicht in die Funktion.
+  useEffect(() => { if (v === 'sliders' || v === 'area') setField(null); else if (v !== 'input') aim(base); return () => disarm(); }, [v, base, functions.value.length]);
   useEffect(() => { if (v !== 'sliders') { running.value = null; typing.value = null; } }, [v]);
 
   useEffect(() => {
@@ -853,11 +906,12 @@ export function Graph() {
     return () => { cancelAnimationFrame(frame); turnTo(n, Number((Math.round(knob(n).v / (r / 50)) * (r / 50)).toPrecision(10))); };
   }, [running.value]);
 
-  const done = () => { view.value = 'main'; };
+  const done = () => { if (view.peek() === 'input') finish(); else view.value = 'main'; };
   const ok = () => { if (finishTyping()) { canvas.current!.closest('.graph')!.querySelector<HTMLElement>('.knob')?.focus(); return true; } return false; };
   useEffect(() => onCommand({
     ok: () => (ok() ? undefined : false),
-    equals: () => { if (ok()) return; if (view.peek() !== 'input') return false; const i = editing(); done(); showTerm(i); },
+    equals: () => { if (ok()) return; if (view.peek() !== 'input') return false; done(); },
+    down: () => { if (editing() < functions.peek().length - 1) return false; done(); },
     clear: () => {
       const i = editing();
       const f = getField();
@@ -873,7 +927,7 @@ export function Graph() {
     const back = { clear: () => { if (textField()) { typing.value = null; return; } done(); } };
     if (v === 'zoom') {
       const by = (dx: number, dy: number) => () => { const { size, go } = stage!; go(pan(goal!, dx * size.w * 0.12, dy * size.h * 0.12)); };
-      return onCommand({ ...back, left: by(1, 0), right: by(-1, 0), up: by(0, 1), down: by(0, -1), ok: () => zoom(1 / 1.6), equals: fitAll }, 1);
+      return onCommand({ ...back, left: by(1, 0), right: by(-1, 0), up: by(0, 1), down: by(0, -1), ok: () => zoom(1 / 1.6), equals: done }, 1);
     }
     if (v === 'area') {
       const hand = () => { const b = bounds.peek(); if (b) bounds.value = { ...b, hand: b.hand === 'a' ? 'b' : 'a' }; };
@@ -886,72 +940,83 @@ export function Graph() {
     const dir = (e as CustomEvent<string>).detail;
     if (dir === 'left' || dir === 'right') { e.preventDefault(); step(dir === 'left' ? -1 : 1); return; }
     const to = index() + (dir === 'up' ? -1 : 1);
-    if (!curves[to]) return;
     e.preventDefault();
+    if (to < 0) return edit();
+    if (!curves[to]) return;
     trace.value = { curve: to, x: trace.peek().x, at: markAt(to, trace.peek().x) };
   };
 
   const back: Soft = { label: t('Zurück'), act: done };
-  const toggle: Soft = { label: `${NAMES[base]}′(x)`, act: () => toggleDerived(base), on: derive.includes(base), off: !c };
   const field = Math.min(row.value, functions.value.length - 1);
   const letter = chosen();
-  const only = (kind: typeof filter.value, label: string): Soft => ({ label, act: () => { filter.value = kind; }, on: filter.value === kind });
+  const only = (kind: typeof filter.value, label: string): Soft => ({ label, act: () => { filter.value = filter.peek() === kind ? 'all' : kind; }, on: filter.value === kind, off: filter.value !== kind && !points.value.some((m) => GROUP[m.kind] === kind) });
   const none = !curves.length;
+  const blank = !functions.value[field]?.trim();
+  const derived = (i: number, off: boolean): Soft => ({ label: t('Ableitung'), name: t('Ableitung {f} zeigen', { f: `${NAMES[i]}′` }), on: derive.includes(i), act: () => toggleDerived(i), off });
+  const side = (to: Relation, name: string): Soft => ({ label: name, on: shade[field] === to, more: true, off: blank, act: () => change({ shade: Array.from({ length: MOST }, (_, k) => (k !== field ? shade[k] ?? '' : shade[k] === to ? '' : to)) }) });
+  const single = (to: Axis, name: string): Soft => ({ label: name, on: axis.value === to, more: true, act: () => { axis.value = axis.peek() === to ? 'both' : to; } });
   const keys: Record<View, SoftKeys> = {
     main: [
-      { label: t('Funktion'), act: () => { view.value = 'input'; } }, { label: t('Zoom'), act: () => { view.value = 'zoom'; } }, { label: t('Punkte'), act: () => { view.value = 'points'; }, off: none },
-      { label: t('Fläche'), act: startArea, off: none }, { label: t('Regler'), act: () => { view.value = 'sliders'; } }, { label: t('Mehr'), act: () => { view.value = 'more'; }, off: none },
+      { label: t('Funktion'), act: edit }, { label: t('Zoom'), act: () => { view.value = 'zoom'; } }, { label: t('Punkte'), act: () => { filter.value = 'all'; view.value = 'points'; }, off: none },
+      { label: t('Regler'), name: t('Regler für {n}', { n: free.join(', ') }), act: () => { view.value = 'sliders'; }, off: !free.length, more: true },
+      { label: t('Fläche'), name: t('Fläche berechnen'), act: startArea, off: none, more: true },
+      { label: t('Tangente'), name: t('Tangente zeigen'), act: () => change({ tangent: !setup.peek().tangent }), on: setup.value.tangent, off: none, more: true },
+      { ...derived(base, none), more: true },
+      { label: t('Rechenweg'), name: t('Rechenweg der Ableitung'), act: () => { if (c) openSteps(c); }, off: none, more: true },
+      { label: t('Tabelle'), name: t('Als Wertetabelle'), act: () => openMode('table'), off: none, more: true },
+      { label: t('Bild'), name: t('Bild kopieren'), act: () => void copyPicture(), off: none, more: true },
     ],
     input: [
-      { label: t('Neu'), act: addTerm, off: functions.value.length >= MOST && functions.value.every((f) => f.trim()) }, { label: t('Entfernen'), act: () => removeTerm(Math.max(0, editing())) },
-      { label: shade[field] ? `y ${shade[field]}` : 'y > <', on: !!shade[field], act: () => { const i = Math.max(0, editing()); const next = Array.from({ length: MOST }, (_, k) => shade[k] ?? ''); next[i] = ({ '': '>', '>': '<', '<': '' } as const)[next[i]!]; change({ shade: next }); } },
-      { label: `${NAMES[field]}′(x)`, on: derive.includes(field), act: () => toggleDerived(Math.max(0, editing())) },
-      { label: t('Beispiel'), act: () => setTerm(Math.max(0, editing()), 'a\\cdot\\sin(b\\cdot x)'), off: !!functions.value[field]?.trim() }, { label: t('Fertig'), act: () => { const i = editing(); done(); showTerm(i); } },
+      none && blank ? { label: t('Beispiel'), act: () => setTerm(field, 'a\\cdot\\sin(b\\cdot x)') } : { label: t('Zeichnen'), act: done },
+      { label: t('Weitere'), act: addTerm, off: blank || (functions.value.length >= MOST && functions.value.every((f) => f.trim())) },
+      derived(field, blank),
+      side('>', t('Bereich darüber färben')), side('<', t('Bereich darunter färben')),
+      { label: t('Löschen'), name: t('Funktion {n} löschen', { n: NAMES[field]! }), act: () => removeTerm(field), off: blank && functions.value.length < 2, more: true },
     ],
     zoom: [
-      { label: '+', act: () => zoom(1 / 1.6) }, { label: '−', act: () => zoom(1.6) }, { label: t('Passend'), act: fitAll, off: none }, { label: '1:1', act: square },
-      { label: { both: t('x und y'), x: t('nur x'), y: t('nur y') }[axis.value], act: () => { axis.value = ({ both: 'x', x: 'y', y: 'both' } as const)[axis.peek()]; }, on: axis.value !== 'both' }, back,
+      { label: '+', act: () => zoom(1 / 1.6) }, { label: '−', act: () => zoom(1.6) }, { label: t('Passend'), act: () => fitAll(), off: none },
+      { label: t('Zurück'), name: t('Zoom beenden'), act: done, more: true },
+      { label: t('Achsen gleich einteilen'), act: square, more: true }, single('x', t('Nur waagerecht zoomen')), single('y', t('Nur senkrecht zoomen')),
     ],
-    points: [only('all', t('Alle')), only('zero', t('Null')), only('peak', t('Extrem')), only('inflection', t('Wende')), only('cross', t('Schnitt')), back],
+    points: [only('zero', t('Nullstellen')), only('peak', t('Hoch/Tief')), only('inflection', t('Wende')), only('cross', t('Schnitt'))],
     area: [
       { label: t('Grenze'), act: () => { const b = bounds.peek(); if (b) bounds.value = { ...b, hand: b.hand === 'a' ? 'b' : 'a' }; } },
-      { label: t('Kurven'), act: () => { const b = bounds.peek(); if (b) bounds.value = { ...b, pair: (b.pair + 1) % pairs.peek().length }; }, off: pairs.value.length < 2 },
       { label: t('Punkt'), act: () => {
         const b = bounds.peek()!;
         const there = points.peek().filter(inPair);
         const to = there.find((m) => m.x > b[b.hand] + goal!.sx * 1e-3) ?? there[0];
         if (to) setBound(to.x); else say(t('Hier gibt es keine besonderen Punkte'));
-      } }, null, null, back,
+      } },
+      { label: t('Kurven'), act: () => { const b = bounds.peek(); if (b) bounds.value = { ...b, pair: (b.pair + 1) % pairs.peek().length }; }, off: pairs.value.length < 2 }, back,
     ],
-    sliders: free.length ? [
-      { label: running.value ? t('Stopp') : t('Lauf'), on: !!running.value, act: () => { running.value = running.peek() ? null : letter!; } },
-      { label: `±${show(knob(letter!).r)}`, act: () => { const { v: at, r } = knob(letter!); running.value = null; turnTo(letter!, at, RANGES[(RANGES.indexOf(r) + 1) % RANGES.length]!); } },
-      { label: t('Wert'), on: !!typing.value, act: () => { if (ok()) return; running.value = null; typing.value = { n: letter!, text: '' }; requestAnimationFrame(() => document.querySelector<HTMLElement>('.graph .amount input')?.focus()); } }, null, null, back,
-    ] : [{ label: t('Beispiel'), act: () => { const at = functions.peek().findIndex((f) => !f.trim()); if (at >= 0) setTerm(at, 'a\\cdot\\sin(b\\cdot x)'); else functions.value = functions.peek().length < MOST ? [...functions.peek(), 'a\\cdot\\sin(b\\cdot x)'] : functions.peek(); }, off: functions.value.length >= MOST }, null, null, null, null, back],
-    more: [
-      { label: t('Tangente'), act: () => change({ tangent: !setup.peek().tangent }), on: setup.value.tangent }, toggle, { label: t('Rechenweg'), act: () => { if (c) openSteps(c); }, off: none },
-      { label: t('Tabelle'), act: () => openMode('table') }, { label: t('Bild'), act: () => void copyPicture() }, back,
-    ],
+    sliders: letter ? [
+      { label: running.value ? t('Stopp') : t('Bewegen'), on: !!running.value, act: () => { running.value = running.peek() ? null : letter; } },
+      { label: t('Wert'), on: !!typing.value, act: () => { if (ok()) return; running.value = null; typing.value = { n: letter, text: '' }; requestAnimationFrame(() => document.querySelector<HTMLElement>('.graph .amount input')?.focus()); } },
+      { label: `±${show(knob(letter).r)}`, act: () => { const { v: at, r } = knob(letter); running.value = null; turnTo(letter, at, RANGES[(RANGES.indexOf(r) + 1) % RANGES.length]!); } }, back,
+    ] : [null, null, null, back],
   };
   useSoft(keys[v], v === 'main' ? 0 : 1);
 
-  const sign = (i: number) => (shade[i] ? <>y {shade[i]}</> : <>{NAMES[i]}(x) =</>);
   return (
-    <div class="view graph" data-view={v} data-derived={c?.derived || undefined}>
+    <div class="view graph" data-view={v}>
       <div class="plane">
         <canvas ref={canvas} data-stop tabIndex={0} {...{ onnav: nav }} aria-label={t('Graph: ziehen verschiebt, Mausrad zoomt')}
           onFocus={() => { if (view.peek() === 'input') done(); }} onClick={(e) => { if (e.detail === 0) nextPoint(); }} />
+        <div class="terms" onFocusIn={() => {
+          // MathLive holt sich den Fokus bis zu 60 ms verspätet, dann ist die Eingabe schon beendet.
+          if (view.peek() !== 'input' && performance.now() - finishedAt < 120) { canvas.current!.focus(); return; }
+          disarm(); row.value = Math.max(0, editing()); if (view.peek() !== 'input') view.value = 'input';
+        }}>
+          {functions.value.slice(0, MOST).map((f, i) => (
+            <div class={`term${i === (v === 'input' ? field : base) ? ' now' : ''}${f.trim() ? '' : ' blank'}`} key={i} style={{ '--plot': `var(--plot${i + 1})` }}>
+              <b>{shade[i] ? <>y {shade[i]}</> : <>{NAMES[i]}(x) =</>}</b>
+              <MathInput value={f} label={t('Funktion {n}', { n: NAMES[i]! })} hint={t('Term mit x')} onInput={(x) => typed(i, x)} />
+              {errors[i] && <p role="status">{errors[i]}</p>}
+            </div>
+          ))}
+        </div>
       </div>
       {v === 'points' ? <Points /> : v === 'area' ? <Measure /> : v === 'sliders' ? <Knobs /> : <Reading />}
-      <div class="terms" onFocusIn={() => { row.value = Math.max(0, editing()); if (view.peek() !== 'input') view.value = 'input'; }}>
-        {functions.value.slice(0, MOST).map((f, i) => (
-          <div class={`term${i === (v === 'input' ? field : base) ? ' now' : ''}`} key={i} style={{ '--plot': `var(--plot${i + 1})` }}>
-            <b>{sign(i)}</b>
-            <MathInput value={f} label={t('Funktion {n}', { n: NAMES[i]! })} hint={t('Term mit x')} onInput={(x) => setTerm(i, x)} />
-            {errors[i] && <p role="status">{errors[i]}</p>}
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

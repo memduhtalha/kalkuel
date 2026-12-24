@@ -24,8 +24,11 @@ const put = (p: Partial<Setup>) => (setup.value = { ...setup.value, ...p });
 const draft = signal<string | null>(null);
 /** Spalte des Cursors: −1 ist x, sonst die Nummer der Funktion. */
 const column = signal(0);
-/** Wo der Cursor ist: Nummer der Funktion, beim Schritt oder in den Werten. */
-const place = signal<number | 'step' | 'body'>('body');
+/** Wo der Cursor ist: Nummer der Funktion, bei Start oder Schritt oder in den Werten. */
+const place = signal<number | 'start' | 'step' | 'body'>('body');
+
+/** Zeilenhöhe und Schriftgröße der Werte in em, wie in table.css. */
+const [ROW, BIG] = [2.2, 1.2];
 
 type F = (x: number) => number;
 const tell = (e: CalcError) => t(e.message, e.args);
@@ -74,19 +77,24 @@ export function fitDigits(v: number, chars: number): number {
 
 const body = () => document.querySelector<HTMLInputElement>('.table .now input');
 const toBody = () => { const el = body(); el?.focus({ preventScroll: true }); el?.select(); };
-function toFunction(i: number): void {
-  const f = document.querySelectorAll('.table .fn math-field')[i];
+function toFunction(i: number, left = 30): void {
+  place.value = i;
+  const f = document.querySelector(`.table .fn[data-n="${i}"] math-field`);
   if (f) focusNow(f as Parameters<typeof focusNow>[0]);
+  // Ein neues Feld nimmt den Fokus erst an, wenn es fertig aufgebaut ist.
+  if (left > 0 && f?.isConnected && !f.contains(document.activeElement) && place.peek() === i) requestAnimationFrame(() => toFunction(i, left - 1));
 }
-const toStep = () => { const el = document.querySelector<HTMLInputElement>('.table .step input'); el?.focus(); el?.select(); };
+const toRange = (which: 'start' | 'step') => () => { const el = document.querySelector<HTMLInputElement>(`.table .${which} input`); el?.focus(); el?.select(); };
 const inHead = () => place.value !== 'body';
 
 export function Table() {
   const [sheetBox, size] = useSize<HTMLDivElement>();
   const { start, step, n: saved = 0 } = setup.value;
-  const slots = Math.max(2, Math.min(4, functions.value.length));
-  const compiled = useMemo(() => LETTERS.slice(0, slots).map((_, i) => compile(functions.value[i] ?? '')), [functions.value, env.value, angle.value]);
+  const compiled = useMemo(() => LETTERS.map((_, i) => compile(functions.value[i] ?? '')), [functions.value, env.value, angle.value]);
   const columns = compiled.flatMap((f, i) => (typeof f === 'function' ? [{ f, i }] : []));
+  // Leere Spalten stehen nur da, solange man in ihnen schreibt.
+  const filled = LETTERS.flatMap((_, i) => ((functions.value[i] ?? '').trim() || place.value === i ? [i] : []));
+  const shownFns = filled.length ? filled : [0];
   const read = (s: string) => readValue(s, env.value, angle.value);
   const [from, by] = [read(start), read(step)];
   const own = draft.value === null ? null : read(draft.value);
@@ -103,9 +111,9 @@ export function Table() {
   live.current = { commit, go, value, col, columns, own };
 
   // Die Cursorzeile liegt fest in der Mitte, die Tabelle gleitet darunter durch.
-  const above = Math.max(1, Math.floor((size.h / (1.85 * size.em) - 1) / 2));
+  const above = Math.max(1, Math.floor((size.h / (ROW * size.em) - 1) / 2));
   const lines = Array.from({ length: 2 * above + 1 }, (_, k) => k - above);
-  const chars = (size.w - 7.4 * size.em) / Math.max(1, columns.length) / (0.56 * size.em) - 2;
+  const chars = (size.w - 7.3 * size.em) / Math.max(1, shownFns.length) / (0.56 * BIG * size.em) - 1.6;
 
   useLanding(() => (columns.length ? toBody() : toFunction(0)));
   // Nach jedem Schritt ersetzt die nächste Ziffer wieder das ganze x.
@@ -151,42 +159,46 @@ export function Table() {
   };
   const later = (f: () => void) => requestAnimationFrame(() => requestAnimationFrame(f));
   const add = () => {
-    const free = Array.from({ length: slots }, (_, i) => i).find((i) => !(functions.value[i] ?? '').trim()) ?? slots;
-    if (free > 3) return say(t('Mehr als vier Funktionen gehen nicht'));
-    if (free >= functions.value.length) setFunction(free, '');
+    const free = LETTERS.findIndex((_, i) => !(functions.value[i] ?? '').trim());
+    if (free < 0) return say(t('Mehr als vier Funktionen gehen nicht'));
+    place.value = free;
     later(() => toFunction(free));
   };
-  const remove = () => {
-    const i = place.value;
-    if (typeof i !== 'number') return;
-    if (functions.value.length > 2) functions.value = functions.value.filter((_, k) => k !== i);
-    else setFunction(i, '');
-    later(() => toFunction(Math.min(i, functions.value.length - 1)));
+  const remove = (i: number) => {
+    functions.value = functions.value.length > 1 ? functions.value.filter((_, k) => k !== i) : [''];
+    later(() => (functions.value.some((f) => f.trim()) ? toBody() : toFunction(0)));
   };
   const scale = (f: number) => () => { commit(); setup.value = rescale({ start: own?.ok ? draft.value ?? String(origin) : start, step, n }, f, x, width); };
 
   const none = !columns.length;
   const empty = !compiled.some(Boolean);
-  useSoft(inHead() ? [
-    { label: t('Werte'), act: toBody, off: none },
-    empty ? { label: t('Beispiel'), act: () => { setFunction(0, 'x^2-2x'); later(toBody); } } : { label: t('+ Funkt.'), act: add },
-    { label: t('Entfernen'), act: remove, off: typeof place.value !== 'number' || !(functions.value[place.value] ?? '').trim() },
-    { label: t('Zeichnen'), act: () => { mode.value = 'graph'; }, off: none },
-    { label: t('Für Excel'), act: () => copy(true), off: none }, { label: t('Als CSV'), act: () => copy(false), off: none },
-  ] : [
-    { label: t('Einsetzen'), act: () => valueToCalc(value()) }, { label: t('Funktion'), act: () => toFunction(Math.max(0, col)) },
-    { label: t('Start'), act: () => { draft.value = null; put({ n: 0 }); toBody(); }, off: n === 0 && draft.value === null }, { label: t('Schritt'), act: toStep },
-    { label: t('Feiner'), act: scale(0.5) }, { label: t('Gröber'), act: scale(2) },
+  const head = inHead();
+  const at = typeof place.value === 'number' && (functions.value[place.value] ?? '').trim() ? place.value : null;
+  // F1 wechselt zwischen Funktion und Werten, der Rest liegt immer gleich.
+  useSoft([
+    empty ? { label: t('Beispiel'), act: () => { setFunction(0, 'x^2-2x'); later(toBody); } }
+      : head ? { label: t('Werte'), act: toBody, off: none } : { label: t('Funktion'), act: () => toFunction(Math.max(0, col)) },
+    { label: t('Start'), act: toRange('start'), on: place.value === 'start', off: none }, { label: t('Schritt'), act: toRange('step'), on: place.value === 'step', off: none },
+    { label: t('Weitere'), name: t('Weitere Funktion'), act: add, off: empty || filled.length > 3, more: true },
+    { label: t('Entfernen'), name: t('Funktion {n} löschen', { n: LETTERS[at ?? 0]! }), act: () => remove(at!), off: at === null, more: true },
+    { label: t('Zeichnen'), name: t('Als Graph zeichnen'), act: () => { mode.value = 'graph'; }, off: none, more: true },
+    { label: t('Schritt halbieren'), act: scale(0.5), off: head || none, more: true }, { label: t('Schritt verdoppeln'), act: scale(2), off: head || none, more: true },
+    { label: t('Einsetzen'), name: t('Mit diesem Wert rechnen'), act: () => valueToCalc(value()), off: head || none, more: true },
+    { label: t('Für Excel kopieren'), act: () => copy(true), off: none, more: true }, { label: t('Als CSV kopieren'), act: () => copy(false), off: none, more: true },
   ]);
 
   const problem = own && !own.ok ? own.error : !by.ok ? by.error : !from.ok ? from.error : null;
   return (
     <div class="view table">
+      <div class="range">
+        <label class="start" onFocusIn={() => { place.value = 'start'; }}><span>{t('Start')}</span><Field value={localize(start)} label={t('Start')} number={false} bad={!from.ok} onInput={(v) => put({ start: v, n: 0 })} /></label>
+        <label class="step" onFocusIn={() => { place.value = 'step'; }}><span>{t('Schritt')}</span><Field value={localize(step)} label={t('Schritt')} number={false} bad={!by.ok || !by.value} onInput={(v) => put({ step: v })} /></label>
+      </div>
       <div class="heads">
-        <label class="step" onFocusIn={() => { place.value = 'step'; }}><span>x +</span><Field value={localize(step)} label={t('Schritt')} number={false} bad={!by.ok || !by.value} onInput={(v) => put({ step: v })} /></label>
-        {LETTERS.slice(0, slots).map((l, i) => (
-          <div class="fn" key={l} style={{ '--fn': `var(--plot${i + 1})` }} onFocusIn={() => { place.value = i; }}>
-            <b>{l}</b><MathInput value={functions.value[i] ?? ''} label={t('Funktion {name}', { name: l })} hint={i === 0 || !empty ? t('Term mit x') : undefined} onInput={(v) => setFunction(i, v)} />
+        <b class="x">x</b>
+        {shownFns.map((i) => (
+          <div class="fn" key={i} data-n={i} style={{ '--fn': `var(--plot${i + 1})` }} onFocusIn={() => { place.value = i; }}>
+            {shownFns.length > 1 && <b>{LETTERS[i]}</b>}<MathInput value={functions.value[i] ?? ''} label={t('Funktion {name}', { name: LETTERS[i]! })} hint={t('Term mit x')} onInput={(v) => setFunction(i, v)} />
           </div>
         ))}
       </div>
@@ -196,14 +208,14 @@ export function Table() {
         {by.ok && !by.value && <p class="error">{t('Der Schritt darf nicht 0 sein.')}</p>}
       </div>
       <div class="values" ref={sheetBox} role="grid" aria-label={t('Wertetabelle')} onWheel={(e) => go(e.deltaY > 0 ? 1 : -1)}>
-        {none ? <p class="empty">{empty ? t('Gib oben eine Funktion ein, dann stehen hier ihre Werte.') : ''}</p> : lines.map((d) => {
+        {!none && lines.map((d) => {
           const v = xAt(origin, width, n + d);
           return (
-            <div key={d} role="row" class={`v-row${d ? '' : ' now'}${(n + d) % 5 ? '' : ' fifth'}`} aria-selected={!d} style={{ '--far': Math.abs(d) / above }} onPointerDown={(e) => { if (!d) return; e.preventDefault(); toBody(); go(d); }}>
-              <span role="gridcell" class={`x${!d && col < 0 ? ' at' : ''}`}>{d ? <Num v={fitDigits(v, 11)} />
+            <div key={d} role="row" class={`v-row${d ? '' : ' now'}`} aria-selected={!d} onPointerDown={(e) => { if (!d) return; e.preventDefault(); toBody(); go(d); }}>
+              <span role="gridcell" class={`x${!d && col < 0 ? ' at' : ''}`}>{d ? <Num v={fitDigits(v, 8)} />
                 : <input type="text" spellcheck={false} autocomplete="off" data-decimal={numberFormat.value.decimal} aria-label={t('Eigener x-Wert')} aria-invalid={own && !own.ok ? true : undefined} value={draft.value ?? localize(plain(x))}
                   onFocus={(e) => { place.value = 'body'; e.currentTarget.select(); }} onInput={(e) => { draft.value = e.currentTarget.value; }} />}</span>
-              {columns.map((c) => <span role="gridcell" key={c.i} class={!d && c.i === col ? 'at' : ''} onPointerDown={() => { column.value = c.i; }}>{(!d && own && !own.ok) ? '' : <Num v={fitDigits(sample(c.f, v), chars)} />}</span>)}
+              {shownFns.map((i) => { const c = columns.find((k) => k.i === i); return <span role="gridcell" key={i} class={!d && i === col ? 'at' : ''} onPointerDown={() => { if (c) column.value = i; }}>{!c || (!d && own && !own.ok) ? '' : <Num v={fitDigits(sample(c.f, v), chars)} />}</span>; })}
             </div>
           );
         })}

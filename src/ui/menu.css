@@ -1,18 +1,9 @@
-.menu{flex:1;min-height:0;display:flex;flex-direction:column;outline:none}
-.drum{position:relative;flex:none;display:grid;grid-template-columns:repeat(var(--n),1fr);padding:0 .5em;height:5.2em;border-bottom:var(--px) solid var(--line);
-  background:repeating-linear-gradient(90deg,var(--line) 0 var(--px),transparent var(--px) calc((100% - 1em)/var(--n)/5)) .5em 100%/calc(100% - 1em) .45em no-repeat}
-.drum button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.35em;padding-bottom:.95em;color:var(--soft);transition:color .15s}
-.drum button::after{content:"";position:absolute;bottom:0;left:50%;height:.8em;border-left:var(--px) solid var(--soft)}
-.drum svg{width:1.6em;height:1.6em;transition:transform .2s cubic-bezier(.2,1.500,.5,1)}.drum b{font-weight:400;font-size:.8em;line-height:1}
-.drum [aria-selected=true]{color:var(--ink)}.drum [aria-selected=true] svg{transform:translateY(-.15em) scale(1.22)}
-/* Läufer mit Haarlinie */
-.hair{position:absolute;top:0;bottom:0;left:.5em;width:calc((100% - 1em)/var(--n));transform:translateX(calc(var(--at)*100%));transition:transform .24s cubic-bezier(.25,1.250,.5,1);pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.07) 30% 70%,transparent)}
-.tag .hair{background:linear-gradient(90deg,transparent,rgba(0,0,0,.07) 30% 70%,transparent)}
-.hair::before{content:"";position:absolute;left:calc(50% - .75px);top:0;bottom:0;width:max(var(--px)*2,1.5px);background:linear-gradient(var(--hot),var(--hot)) 0 0/100% .5em no-repeat,linear-gradient(var(--hot),var(--hot)) 0 100%/100% 1.7em no-repeat}
-.goal{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;padding:.9em 1.1em .8em;animation:in .18s ease-out}
-.goal h2{margin:0;font-size:2.5em;font-weight:300;line-height:1.05;letter-spacing:-.01em}.goal p{margin:.35em 0 0;color:var(--soft)}
-.peek{min-height:0;display:flex;align-items:flex-end;justify-content:space-between;gap:1em;overflow:hidden;color:var(--mark)}
-.peek .now{font-size:1.7em;white-space:nowrap;margin-left:auto}.peek .now.small{font-size:1.15em}.peek .side{display:none}.peek .mono,.peek pre{font-family:var(--mono)}
-.peek pre{margin:0;font-size:.86em;line-height:1.4;color:var(--soft)}.peek table{margin-left:auto;border-spacing:1.2em 0;text-align:right}.peek td:first-child{color:var(--soft)}
-.spark{width:62%;height:5.2em;min-width:0}
-.wide .goal{flex-direction:column}.wide .spark{height:9em}
+/* Zwölf gleich große Felder, eins davon gewählt */
+.menu{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:.3em;padding:.4em .6em .7em;outline:none}
+.menu button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4em;border-radius:.6em;color:var(--ink);line-height:1.1;
+  transition:background .12s,color .12s;animation:tile .24s cubic-bezier(.2,.9,.3,1) backwards;animation-delay:calc(var(--i)*12ms)}
+.menu svg{width:1.95em;height:1.95em;color:var(--mark);transition:scale .16s cubic-bezier(.2,1.500,.5,1)}
+.menu [aria-selected=true]{background:var(--mark);color:var(--paper)}
+.menu [aria-selected=true] svg{color:inherit;scale:1.1}
+.wide .menu{padding:1.2em;gap:.7em}.wide .menu button{font-size:1.15em}
+@keyframes tile{from{opacity:0;scale:.9}}

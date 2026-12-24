@@ -1,10 +1,7 @@
-.constants .ask-line{flex:none;display:flex;align-items:center;gap:1em;padding:.15em .9em;color:var(--soft);font-size:max(.86em,11px);white-space:nowrap}
-.constants .ask-line input{flex:1;border:0;padding:.25em 0;background:none;box-shadow:none;font-size:1.1em}
-/* Die gewählte Konstante groß, wie eine Ablesung */
-.constants .chosen{flex:none;padding:.35em .9em .5em;background:var(--raise);border:solid var(--line);border-width:var(--px) 0}
-.constants .value{display:flex;align-items:baseline;gap:.5em;white-space:nowrap}.constants .value .tex{font-size:1.5em;color:var(--mark)}.constants .value>span:last-child{font-size:1.15em}
-.constants .about{display:flex;justify-content:space-between;align-items:baseline;gap:1em;margin-top:.15em;color:var(--soft)}.constants .about .tex{font-size:1.05em}.constants .about span:last-child{white-space:nowrap}.constants .exact{color:var(--mark)}
-.constants .line{min-height:2.05em;padding-block:.15em;cursor:pointer}.constants .line b{min-width:3.4em;font-weight:400}.constants .line .tex{font-size:1.1em}
-.constants .line .end{display:none}.wide .constants .line .end{display:inline}
-.constants .head:first-child{margin-top:.3em}
-.wide .constants .value .tex{font-size:2.3em}.wide .constants .value>span:last-child{font-size:1.6em}.wide .constants .chosen{padding-block:.8em 1em}
+/* Je Zeile Name und Wert: im Hochformat untereinander, quer nebeneinander */
+.constants .seek{flex:none;display:flex;align-items:baseline}.constants .seek input{flex:1}.constants .seek span{padding-right:.9em;color:var(--mark)}
+.constants .line{flex-wrap:wrap;gap:0 .8em;padding-block:.4em .5em;cursor:pointer;white-space:nowrap;border:0}
+.constants .name{flex:1 0 100%;color:var(--soft);font-size:.94em}.constants .value{flex:1;min-width:0}.constants .value .tex{font-size:1.15em}
+.constants .line small{color:var(--soft)}.constants .line small .tex{font-size:1em}
+.constants [aria-selected=true] .name{color:var(--ink)}.constants [aria-selected=true] .value{color:var(--mark)}
+.wide .constants .line{flex-wrap:nowrap;min-height:2.7em}.wide .constants .name{flex:1;font-size:1em;color:var(--ink)}.wide .constants .value{flex:none}.wide .constants .line small{min-width:7em;text-align:right}

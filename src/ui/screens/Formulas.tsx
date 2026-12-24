@@ -17,15 +17,18 @@ import { abc, angle, engine, env, persisted, say, sheet } from '../state';
 import { onCommand, textField } from '../target';
 import { Tex } from '../Tex';
 import { Field, plain } from './parts';
+import { Tiles, useLanding } from './Units';
 import './formulas.css';
 
 interface Entry { values: Record<string, string>; units: Record<string, string>; find: string }
 interface Saved { open: string | null; group: string; recent: string[]; entries: Record<string, Entry> }
-const data = persisted<Saved>('formulas', { open: null, group: 'money', recent: [], entries: {} });
+const data = persisted<Saved>('formulas', { open: null, group: '', recent: [], entries: {} });
 /** null: keine Suche offen. */
 const query = signal<string | null>(null);
 /** Zeile unter dem Cursor und ob er dort im Zahlenfeld steht. */
 const at = signal<{ id: string; typing: boolean } | null>(null);
+/** Hinweis und Naturkonstanten unter den Feldern zeigen */
+const hint = signal(false);
 const exact = signal<{ key: string; solutions: Answer[] } | null>(null);
 
 const set = (part: Partial<Saved>) => { data.value = { ...data.value, ...part }; };
@@ -35,53 +38,53 @@ const later = (go: () => void) => requestAnimationFrame(() => requestAnimationFr
 
 /* Liste */
 
-const GROUPS = [{ id: 'recent', name: 'Zuletzt' }, ...FORMULA_GROUPS];
+/** Leere Gruppe: Die Auswahl der Gruppen ist zu sehen. */
 const listed = (): Formula[] => (query.value !== null ? searchFormulas(query.value, EN) : data.value.group === 'recent' ? recent() : FORMULAS.filter((f) => f.group === data.value.group));
-
 function open(f: Formula | undefined): void {
   if (!f) return;
   query.value = null;
   at.value = null;
   // Die Buchstaben waren für die Suche, jetzt kommen Zahlen.
   abc.value = false;
+  hint.value = false;
   set({ open: f.id, recent: [f.id, ...data.value.recent.filter((id) => id !== f.id)].slice(0, 15) });
 }
-function turnGroup(d: number): void {
-  const i = GROUPS.findIndex((g) => g.id === data.value.group);
-  set({ group: GROUPS[(i + d + GROUPS.length) % GROUPS.length]!.id });
-}
+/** Merkt sich, wo der Cursor in der Auswahl der Gruppen stand. */
+const lastGroup = signal('');
+const goGroup = (group: string) => { if (data.value.group) lastGroup.value = data.value.group; query.value = null; set({ group }); };
+/** Suche, Zuletzt und Gruppe liegen in jeder Liste auf denselben Tasten. */
+const listKeys = (find: () => void) => [
+  { label: t('Suchen'), act: find, on: query.value !== null },
+  { label: t('Zuletzt'), act: () => goGroup('recent'), on: query.value === null && data.value.group === 'recent', off: !data.value.recent.length },
+  { label: t('Gruppe'), act: () => goGroup(''), on: query.value === null && !data.value.group },
+];
 
 function List() {
   const root = useRef<HTMLDivElement>(null);
   const searching = query.value !== null;
-  const { group } = data.value;
+  const group = data.value.group === 'recent' && !recent().length ? '' : data.value.group;
+  const choosing = !searching && !group;
   const list = listed();
-  const rows = () => [...root.current!.querySelectorAll<HTMLElement>('.f-line')];
   const last = data.value.recent[0];
+  const name = FORMULA_GROUPS.find((g) => g.id === group)?.name ?? 'Zuletzt';
 
-  const focused = () => formula((document.activeElement as HTMLElement | null)?.dataset.id ?? null);
   const find = () => { query.value ??= ''; later(() => root.current?.querySelector('input')?.focus()); };
-  useSoft([{ label: t('Öffnen'), act: () => open(focused() ?? listed()[0]), off: !list.length }, { label: t('Suchen'), act: find, on: searching }, { label: t('Gruppe'), act: () => { query.value = null; turnGroup(1); } }]);
+  useSoft(listKeys(find));
   useEffect(() => onCommand({
     equals: () => (textField() ? open(listed()[0]) : false),
-    clear: () => { if (query.value === null || textField()?.value) return false; query.value = null; },
+    clear: () => {
+      if (query.value !== null) { if (textField()?.value) return false; query.value = null; } else if (data.value.group) goGroup(''); else return false;
+    },
   }), []);
   // Der Cursor steht beim Öffnen auf der zuletzt benutzten Formel, nach einem Wechsel der Gruppe auf der ersten.
-  useEffect(() => {
-    if (sheet.value || searching || document.activeElement?.closest('.f-scale')) return;
-    const row = rows().find((r) => r.dataset.id === last) ?? rows()[0];
+  useLanding(() => {
+    if (searching) return root.current?.querySelector('input')?.focus();
+    const rows = [...root.current!.querySelectorAll<HTMLElement>('.f-line')];
+    const row = rows.find((r) => r.dataset.id === last) ?? rows[0];
     row?.focus({ preventScroll: true });
     row?.scrollIntoView({ block: 'nearest' });
-  }, [group, searching, sheet.value]);
-  useEffect(() => { root.current!.querySelector('.f-scale [aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [group, searching]);
+  }, `${group} ${searching}`);
 
-  const nav = (e: Event) => {
-    const dir = (e as CustomEvent<string>).detail;
-    if (dir === 'left' || (dir === 'right' && !rows().length)) return;
-    e.preventDefault();
-    if (dir === 'right') return rows()[0]!.focus();
-    turnGroup(dir === 'up' ? -1 : 1);
-  };
   const type = (e: KeyboardEvent) => {
     if (e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.altKey || e.metaKey || e.target instanceof HTMLInputElement) return;
     e.preventDefault();
@@ -90,20 +93,16 @@ function List() {
   };
   return (
     <div class="view formulas f-list" ref={root} onKeyDown={type}>
-      {searching && <input type="text" class="f-find" spellcheck={false} autocomplete="off" value={query.value!} aria-label={t('Formel suchen')} placeholder={t('Formel suchen, zum Beispiel Kreis')} onInput={(e) => (query.value = e.currentTarget.value)} />}
-      <div class="f-body">
-        {!searching && (
-          <div class="f-scale" data-stop tabIndex={0} role="listbox" aria-label={t('Gruppe')} {...{ onnav: nav }}>
-            {GROUPS.map((g) => <span key={g.id} role="option" aria-selected={g.id === group} onClick={() => set({ group: g.id })}>{t(g.name)}</span>)}
-          </div>
-        )}
+      {searching ? <input type="text" class="f-find" spellcheck={false} autocomplete="off" value={query.value!} aria-label={t('Formel suchen')} placeholder={t('Formel suchen')} onInput={(e) => (query.value = e.currentTarget.value)} />
+        : !choosing && <h2 class="f-group">{t(name)}</h2>}
+      {choosing ? <Tiles label={t('Gruppe')} items={[...FORMULA_GROUPS]} value={lastGroup.value} pick={goGroup} /> : (
         <div class="rows">
           {list.map((f) => (
             <button type="button" class="line f-line" key={f.id} data-id={f.id} onClick={() => open(f)}><span class="f-name">{t(f.name)}</span><Tex>{f.latex}</Tex></button>
           ))}
-          {!list.length && <p class="empty">{t(searching ? 'Nichts gefunden.' : 'Hier stehen bald die Formeln, die du zuletzt benutzt hast.')}</p>}
+          {!list.length && searching && <p class="empty">{t('Nichts gefunden.')}</p>}
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -155,11 +154,12 @@ function rangeText(q: Quantity, u: string, v?: number): string {
   return closed ? t('{name}: Der Wert muss mindestens {a} sein.', { name, a }) : t('{name}: Der Wert muss größer als {a} sein.', { name, a });
 }
 /** Was statt eines Ergebnisses dasteht. */
-function explain(f: Formula, { entry, bad, goal, result: r, empty, known }: State): { text: string; mild?: true } | null {
+function explain(f: Formula, { entry, bad, goal, result: r, known }: State): { text: string; mild?: true } | null {
   const u = (q: Quantity) => unitIn(entry, q);
   const quantity = (id: string) => f.quantities.find((q) => q.id === id)!;
-  if (bad) return /[-+*/^(−,.]$/.test(textIn(entry, bad).trim()) ? null : { text: `${t(bad.name)}: ${t('Das ist keine Zahl. So geht es: {a} oder 3/4.', { a: approxText(['2.5', '0']) })}` };
-  if (!r) return { text: t('Es fehlt noch: {names}', { names: empty.filter((q) => q !== goal).map((q) => t(q.name)).join(', ') }), mild: true };
+  if (bad) return /[-+*/^(−,.]$/.test(textIn(entry, bad).trim()) ? null : { text: `${t(bad.name)}: ${t('Das ist keine Zahl.')}` };
+  // Was noch fehlt, sieht man an den leeren Feldern.
+  if (!r) return null;
   switch (r.kind) {
     case 'solved': return null;
     case 'range': return { text: rangeText(quantity(r.id), u(quantity(r.id)), known[r.id]) };
@@ -233,13 +233,16 @@ function Sheet({ f }: { f: Formula }) {
   const reset = (values: Record<string, string>, units = entry.units) => { change(f, { values, units, find: f.quantities[0]!.id }); at.value = null; start(); };
   const chosen = () => found[Number((document.activeElement as HTMLElement | null)?.dataset.n ?? 0)] ?? found[0];
   const back = () => { at.value = null; set({ open: null }); };
+  const hints = f.constants.length > 0 || !!f.note;
   useSoft([
     { label: t('Gesucht'), act: () => here && seek(here), on: !!here && here === goal, off: !here || (here === goal && s.empty.length === 1) },
     { label: t('Einheit'), act: () => here && turnUnit(here, 1), off: !here || unitsFor(here.unit).length < 2 },
     { label: t('Einsetzen'), act: () => { const x = chosen(); if (x) use(x); }, off: !found.length },
-    { label: t('Beispiel'), act: () => reset(Object.fromEntries(f.quantities.map((q) => [q.id, local(q.example)])), {}) },
-    { label: t('Leeren'), act: () => reset({}) },
-    { label: t('Liste'), act: back },
+    { label: t('Kopieren'), name: t('Ergebnis kopieren'), act: () => live.copy(), off: !found.length, more: true },
+    { label: t('Beispiel'), name: t('Beispiel laden'), act: () => reset(Object.fromEntries(f.quantities.map((q) => [q.id, local(q.example)])), {}), more: true },
+    { label: t('Leeren'), name: t('Alle Felder leeren'), act: () => reset({}), more: true },
+    { label: t('Hinweis'), act: () => { hint.value = !hint.value; later(() => root.current?.querySelector('.note')?.scrollIntoView({ block: 'nearest' })); }, on: hint.value, off: !hints, more: true },
+    { label: t('Liste'), name: t('Andere Formel'), act: back, more: true },
   ], 1);
 
   /** Von der Einheit zurück ins Zahlenfeld der Zeile. */
@@ -287,7 +290,7 @@ function Sheet({ f }: { f: Formula }) {
       <div class={`f-row${isGoal ? ' f-wanted' : ''}`} key={q.id} data-q={q.id} onFocusIn={(e: FocusEvent) => (at.value = { id: q.id, typing: e.target instanceof HTMLInputElement })}>
         <span class="f-sym"><Tex>{q.symbol}</Tex></span><span class="f-name">{name}</span>
         {(!done || (at.value?.id === q.id && at.value.typing)) && (
-          <Field number={false} id={q.id} value={textIn(entry, q)} label={name} bad={s.bad === q || (s.result?.kind === 'range' && s.result.id === q.id)} placeholder={isGoal ? t('gesucht') : ''}
+          <Field number={false} id={q.id} value={textIn(entry, q)} label={name} bad={s.bad === q || (s.result?.kind === 'range' && s.result.id === q.id)} placeholder={isGoal ? '?' : ''}
             onInput={(text) => change(f, { values: { ...entryOf(f).values, [q.id]: text } })} />
         )}
         {units.length > 1
@@ -317,7 +320,7 @@ function Sheet({ f }: { f: Formula }) {
         <Top f={f}>{GEOMETRY.has(f.id) && <Sketch f={f} v={shape ?? sample()} find={goal?.id} />}</Top>
         {f.quantities.map(row)}
         {problem && s.empty.length !== 1 && <p class={`f-state${problem.mild ? ' mild' : ''}`} role="status">{problem.text}</p>}
-        <Notes f={f} />
+        {hint.value && <Notes f={f} />}
       </div>
     </div>
   );
@@ -336,7 +339,7 @@ const Notes = ({ f }: { f: Formula }) => (
 function Rules({ f }: { f: Formula }) {
   const root = useRef<HTMLDivElement>(null);
   const back = () => set({ open: null });
-  useSoft([null, null, null, null, null, { label: t('Liste'), act: back }], 1);
+  useSoft([null, null, null, { label: t('Zurück'), act: back }], 1);
   useEffect(() => onCommand({ clear: back }, 1), []);
   useEffect(() => { if (!sheet.value) root.current!.querySelector<HTMLElement>('.f-rule')!.focus(); }, [sheet.value]);
   return (

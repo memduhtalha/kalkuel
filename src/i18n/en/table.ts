@@ -1,15 +1,12 @@
 export default {
   'nicht definiert': 'undefined',
   'Funktion {name}': 'Function {name}',
-  'Start': 'Start', 'Ende': 'End', 'Schritt': 'Step',
-  'Tabelle kopieren': 'Copy table', 'Für Excel kopieren': 'Copy for Excel', 'Als CSV kopieren': 'Copy as CSV',
-  '{n} Zeilen kopiert': '{n} rows copied',
+  'Start': 'Start', 'Schritt': 'Step',
+  'Für Excel kopieren': 'Copy for Excel', 'Als CSV kopieren': 'Copy as CSV',
   'Hier fehlt eine Zahl.': 'A number is missing here.', 'Der Schritt darf nicht 0 sein.': 'The step must not be 0.',
   'Das ergibt keine Zahl.': 'This does not give a number.', 'Schreibe ln(…) oder log10(…).': 'Write ln(…) or log10(…).',
   'Nutze x als Variable.': 'Use x as the variable.',
   'Integrale, Ableitungen, Summen und Grenzwerte kann die Tabelle nicht rechnen.': 'The table cannot calculate integrals, derivatives, sums or limits.',
-  'Das wären {n} Zeilen. Du siehst die ersten {max}. Wähle einen größeren Schritt.': 'That would be {n} rows. You see the first {max}. Choose a larger step.',
   'Wertetabelle': 'Function values', 'Eigener x-Wert': 'Your own x value',
-  'Gib oben eine Funktion ein, dann stehen hier ihre Werte.': 'Enter a function above and its values will appear here.',
-  'Beispiel': 'Example',
+  'Beispiel': 'Example', 'Weitere Funktion': 'Add a function', 'Als Graph zeichnen': 'Plot as a graph', 'Schritt halbieren': 'Halve the step', 'Schritt verdoppeln': 'Double the step', 'Mit diesem Wert rechnen': 'Calculate with this value',
 };

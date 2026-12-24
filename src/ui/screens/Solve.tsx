@@ -35,11 +35,13 @@ const focusLine = (i: number) => requestAnimationFrame(() => { const f = documen
 /** In welcher Gleichung der Cursor steht. −1: in keiner. */
 const lineAt = () => [...document.querySelectorAll('.solve math-field')].findIndex((f) => f === document.activeElement || f.contains(document.activeElement));
 
+/** Fehlt die rechte Seite, ist null gemeint. Das steht dann auch im Feld. */
+export const complete = (l: string) => (!l.trim() ? l : l.includes('=') ? l.replace(/=\s*$/, '=0') : `${l}=0`);
+
 async function solve(): Promise<void> {
   if (busy.value) return;
   await settled();
-  // Ein = am Ende ohne rechte Seite meint: gleich null.
-  const texts = lines().map((l) => readLatex(l).replace(/=\s*$/, '')).filter((l) => l.trim());
+  const texts = lines().map(readLatex).map(complete).filter((l) => l.trim());
   const sides: [Expr, Expr][] = [];
   forget();
   if (!texts.length) { solved.value = { ok: false, error: { kind: 'empty', message: 'Gib zuerst eine Gleichung ein.' } }; return; }
@@ -48,6 +50,7 @@ async function solve(): Promise<void> {
     if (!r.ok) { solved.value = { ok: false, error: r.error }; return; }
     sides.push(r.value);
   }
+  lines().forEach((l, i) => setLine(i, complete(l)));
   busy.value = true;
   drawn.value = sides.length === 1 ? sides[0]! : null;
   const base = { env: env.value, angle: angle.value };
@@ -103,7 +106,7 @@ function plot(): void {
   sides.map((x) => x.trim()).filter((x) => x && x !== '0').forEach(draw);
 }
 function steps(): void {
-  const s = toSubject(equation.value.replace(/=\s*$/, ''));
+  const s = toSubject(complete(equation.value));
   if (!s) return say(t('Die Gleichung ist noch nicht vollständig'));
   subject.value = s;
   sheet.value = 'steps';
@@ -118,7 +121,7 @@ function next(): void {
   if (i >= 0 && i < lines().length - 1) focusLine(i + 1); else void solve();
 }
 
-const EXAMPLES = [['x^2=5x-6'], ['\\cos(x)=x'], ['ax+b=0'], ['x+y=5', 'x-y=1'], ['x^2+y^2=25', 'y=x+1']];
+const EXAMPLES = [['x^2=5x-6'], ['x+y=5', 'x-y=1']];
 export const put = (latex: string | null) => { if (latex) toCalc(latex); };
 
 export function Solve() {
@@ -128,35 +131,32 @@ export function Solve() {
   const some = lines().some((l) => l.trim());
   useSoft([
     { label: engineState.value === 'loading' ? t('Lädt …') : t('Lösen'), act: () => void solve(), off: !some || busy.value || engineState.value === 'loading' },
-    { label: '=', act: insertEquals }, { label: t('+ Gleich.'), act: addLine, off: lines().length >= MOST },
-    { label: t('Weg'), act: steps, off: !equation.value.trim() || more.value.some((l) => l.trim()) }, { label: t('Zeichnen'), act: plot, off: !some }, null,
+    { label: t('Lösungsweg'), act: steps, off: !equation.value.trim() || more.value.some((l) => l.trim()) },
+    { label: t('Zeichnen'), act: plot, off: !some },
+    { label: t('+ Gleichung'), act: addLine, off: lines().length >= MOST },
   ]);
   // Nur reelle Zahlen haben einen Platz im Bild.
   const at = s?.ok ? s.solutions.flatMap((a) => (a.approx && Number(a.approx[1]) === 0 ? [Number(a.approx[0])] : [])) : [];
   const load = (eqs: string[]) => { equation.value = eqs[0]!; more.value = eqs.slice(1); void solve(); };
-  const single = (a: Answer, name: string, key: string) => (
-    <Line key={key} title={t('Ins Rechenfeld übernehmen')} onClick={() => put(a.latex)} end={<Result value={a} decimal={false} />}><Tex>{name}</Tex></Line>
-  );
+  const single = (a: Answer, name: string, key: string) => <Line key={key} onClick={() => put(a.latex)} end={<Result value={a} decimal={false} />}><Tex>{name}</Tex></Line>;
+  const count = s?.ok ? s.solutions.length + s.families.length : 0;
   return (
     <div class="view solve">
       <div class={`eqs${lines().length > 1 ? ' many' : ''}`}>
         {lines().map((l, i) => (
-          <MathInput key={i} value={l} label={t('Gleichung')} hint={i ? t('Weitere Gleichung') : t('Gleichung, zum Beispiel x² = 5x − 6')} focus={i === 0 || fresh} onInput={(v) => setLine(i, v)} />
+          <MathInput key={i} value={l} label={t('Gleichung')} hint={i ? t('Weitere Gleichung') : t('Gleichung eingeben')} focus={i === 0 || fresh} onInput={(v) => setLine(i, v)} />
         ))}
       </div>
-      <div class="rows" role="status">
+      <div class={`rows${count > 2 || y ? ' tight' : ''}${count > 3 ? ' long' : ''}`} role="status">
         {busy.value && <p class="empty"><i class="spin" />{t('Kalkül rechnet, AC bricht ab')}</p>}
-        {!s && !y && !busy.value && !some && (
-          <><h3 class="head">{t('Beispiele')}</h3>{EXAMPLES.map((x) => <Line key={x[0]} onClick={() => load(x)}><Tex>{x.join(',\\quad ')}</Tex></Line>)}</>
-        )}
+        {!s && !y && !busy.value && !some && <div class="examples"><p class="note">{t('Zum Beispiel')}</p>{EXAMPLES.map((x) => <Line key={x[0]} onClick={() => load(x)}><Tex>{x.join(',\\quad ')}</Tex></Line>)}</div>}
         {s && !s.ok && s.error.kind !== 'aborted' && <p class="error">{message(s.error)}</p>}
         {s?.ok && (
           <>
-            {s.text && <p class="note">{message({ message: s.text, args: s.args })}</p>}
+            {s.text && <p class={count ? 'note' : 'verdict'}>{message({ message: s.text, args: s.args })}</p>}
             {s.solutions.map((a, i) => single(a, s.solutions.length > 1 ? `${s.variable}_{${i + 1}}=` : `${s.variable}=`, String(i)))}
-            {s.families.map((f) => <Line key={f} onClick={() => put(f)}><Tex>{`${s.variable}=${f}`}</Tex></Line>)}
+            {s.families.map((f) => <Line key={f} onClick={() => put(f)} end={<span class="main"><Tex>{f}</Tex></span>}><Tex>{`${s.variable}=`}</Tex></Line>)}
             {s.conditions.length > 0 && <p class="note">{t('Gilt für')} <Tex>{s.conditions.join(',\\; ')}</Tex></p>}
-            {!equation.value.includes('=') && <p class="note">{t('Ohne Gleichheitszeichen gilt die rechte Seite als 0.')}</p>}
             {s.set && <p class="note"><Tex>{`${s.variable}\\in ${s.set}`}</Tex></p>}
           </>
         )}
@@ -164,7 +164,7 @@ export function Solve() {
           <>
             {y.text && <p class="note">{message({ message: y.text, args: y.args })}</p>}
             {y.solutions.map((sol, i) => [
-              y.solutions.length > 1 && <h3 class="head" key={`h${i}`}>{t('Lösung {n}', { n: i + 1 })}</h3>,
+              y.solutions.length > 1 && <p class="note" key={`h${i}`}>{t('Lösung {n}', { n: i + 1 })}</p>,
               ...sol.map((v) => single(v.value, `${v.name}=`, `${i}${v.name}`)),
             ])}
           </>

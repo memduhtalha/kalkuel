@@ -1,9 +1,10 @@
 .insight{flex:1;min-height:0;display:flex;flex-direction:column}
-.insight .top-value{position:relative;flex:none;padding:.5em 0 0;border-bottom:var(--px) solid var(--line);text-align:center}
-.insight .top-value:focus{background:var(--raise)}
+.insight{container-type:size}
+.insight .top-value{position:relative;flex:none;padding:.6em 0 .5em;text-align:center}
+.insight .top-value:focus::before{content:"";position:absolute;left:0;top:.6em;bottom:.5em;width:max(var(--px)*2,.16em);background:var(--hot)}
 .insight .top-value .side{display:block;margin-top:-.1em;padding:0 .9em;color:var(--soft);overflow:hidden}
 .insight .fit{padding:0 .5em}.insight .in{overflow:hidden;white-space:nowrap;padding:.1em 0;line-height:1.35}
-.insight .big-value{min-height:1.6em}
+.insight .big-value{font-size:2.3em;color:var(--mark);transition:font-size .18s ease-out}
 .insight .verdict{margin:.1em 0 .3em;padding:0 .5em;font-size:1.9em;line-height:1.25;color:var(--ink)}
 .insight .true,.insight .always{color:var(--mark)}.insight .false,.insight .never{color:var(--warn)}
 .insight .for{display:block;color:var(--mark);font-size:.8em}
@@ -13,13 +14,15 @@
 .insight .strip i{position:absolute;top:0;bottom:2.15em;transform:translateX(-50%);font-style:normal;font-size:.86em;color:var(--soft);transition:left .24s cubic-bezier(.3,.7,.4,1),opacity .2s}
 .insight .strip i::after{content:"";position:absolute;left:50%;top:1.25em;height:.35em;border-left:var(--px) solid}
 .insight .strip .twin{bottom:0;color:var(--plot2)}.insight .strip .twin::after{height:auto;bottom:0;border-left-width:max(var(--px),.1em)}
-.insight .drawing{display:block;width:100%;height:8em;margin-top:.35em;transition:height .2s ease-out;font-family:var(--label)}
-.insight .reach{display:flex;justify-content:space-between;padding:.1em .9em .3em;font-size:max(.78em,10px);color:var(--soft)}
+.insight .drawing{display:block;width:100%;height:6.5em;margin-top:.2em;transition:height .2s ease-out;font-family:var(--label)}
 /* Steht der Cursor in der Liste, macht der Kopf ihr Platz */
-.insight.reading .drawing{height:4.6em}.insight.reading .reach{display:none}.insight.reading .ruler{height:3em}.insight.reading .big-value{font-size:1.5em}.insight.reading .verdict{font-size:1.4em}
-.insight .fact{flex-wrap:wrap;gap:.1em .8em;animation:arrive .22s ease-out both;animation-delay:calc(var(--i)*38ms)}
-.insight .name{flex:none;color:var(--soft)}.insight .name small{display:block;font-size:.84em}
-.insight .val{margin-left:auto;max-width:100%;overflow-x:auto;scrollbar-width:none;text-align:right;line-height:1.5}
+.insight.reading .top-value{padding:.2em 0}.insight.reading .drawing{height:3.8em}.insight.reading .ruler{height:3em}.insight.reading .big-value{font-size:1.4em}.insight.reading .verdict{font-size:1.4em}
+.insight .fact{min-height:2.6em;gap:.1em 1em;animation:arrive .22s ease-out both;animation-delay:calc(var(--i)*38ms)}
+.insight .name{flex:none;color:var(--soft)}.insight .name small{display:none;font-size:.84em}.insight .fact:focus small{display:block}
+/* Eine Zeile je Eintrag; was nicht hineinpasst, klappt beim Auswählen auf */
+.insight .val{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:right;line-height:1.5;color:var(--ink)}
+.insight .fact:focus{flex-wrap:wrap}.insight .fact:focus .val{flex:0 1 auto;margin-left:auto;max-width:100%;overflow-x:auto;scrollbar-width:none;white-space:normal}
+.insight .all{color:var(--mark);border:0}
 .insight .val .side{margin-right:.8em;color:var(--soft);font-size:.86em}
 .insight .piece{display:inline-block;white-space:nowrap;margin-left:.35em}
 .insight .guess .val,.insight .guess .name{color:var(--mark)}.insight .guess .val{font-size:1.2em}
@@ -30,3 +33,5 @@
 .insight .many span:nth-child(even){color:var(--soft)}
 @keyframes arrive{from{opacity:0;transform:translateY(.45em)}}
 @media(prefers-reduced-motion:reduce){.insight .fact{animation:none}}
+/* Querformat: vier große Zeilen statt vieler kleiner */
+@container (min-height:24em){.insight .fact{min-height:3.4em;font-size:1.1em}.insight .drawing{height:11em}.insight.reading .drawing{height:11em}.insight .big-value,.insight.reading .big-value{font-size:2.6em}}

@@ -4,13 +4,8 @@ vi.stubGlobal('Worker', class { postMessage() {} });
 vi.stubGlobal('window', { setTimeout: () => 0 });
 vi.stubGlobal('addEventListener', () => {});
 vi.mock('mathlive', () => ({ MathfieldElement: class {}, convertLatexToMarkup: String }));
-const { nextColumns, nudge } = await import('../../src/ui/screens/Statistics');
+const { nudge } = await import('../../src/ui/screens/Statistics');
 
-test('F-Taste geht durch alle vier Spaltenbilder und wieder zum ersten', () => {
-  const seen = [{ two: false, freq: false }];
-  for (let i = 0; i < 4; i++) seen.push(nextColumns(seen.at(-1)!));
-  expect(seen).toEqual([{ two: false, freq: false }, { two: true, freq: false }, { two: false, freq: true }, { two: true, freq: true }, { two: false, freq: false }]);
-});
 test('Verstellen rastet auf runde Werte ein', () => {
   expect(nudge('1', 0.1, -1)).toBe('0.9');
   expect(nudge('0.2', 0.1, 1)).toBe('0.3');

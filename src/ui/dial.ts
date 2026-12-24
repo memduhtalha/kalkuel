@@ -6,6 +6,23 @@ export interface Token { from: number; to: number; text: string }
 export const numbers = (latex: string): Token[] => [...latex.matchAll(/\\mathrm\{[^{}]*\}|\d+(?:\{,\}\d+)?/g)].filter((m) => m[0][0] !== '\\').map((m) => ({ from: m.index, to: m.index + m[0].length, text: m[0] }));
 const places = (t: Token) => t.text.split('{,}')[1]?.length ?? 0;
 
+/** Schreibt Kurzformen aus: aus \frac17 wird \frac{1}{7}, sonst läse man die 17 als eine Zahl. */
+export function braced(latex: string): string {
+  /** Ende des Arguments ab `i`. */
+  const end = (i: number): number => {
+    if (latex[i] !== '{') return i + 1;
+    let depth = 0;
+    for (let k = i; k < latex.length; k++) if (latex[k] === '{') depth++; else if (latex[k] === '}' && --depth === 0) return k + 1;
+    return latex.length;
+  };
+  const bare = new Set<number>();
+  for (const m of latex.matchAll(/\\frac|\\sqrt(?:\[[^\]]*\])?|[_^]/g)) {
+    let i = m.index + m[0].length;
+    for (let k = m[0] === '\\frac' ? 2 : 1; k > 0; k--) { if (/\d/.test(latex[i] ?? '')) bare.add(i); i = end(i); }
+  }
+  return latex.split('').map((c, i) => (bare.has(i) ? `{${c}}` : c)).join('');
+}
+
 /** Beginnt bei der letzten Stelle der letzten Zahl. */
 export function startDial(latex: string): Dial | null {
   const all = numbers(latex);

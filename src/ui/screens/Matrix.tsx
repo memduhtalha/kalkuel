@@ -33,7 +33,7 @@ function forward(): void {
   const { rows, cols } = current().value;
   const n = at[0] * cols + at[1] + 1;
   if (n < rows * cols) return focusCell(Math.floor(n / cols), n % cols);
-  const row = document.querySelector<HTMLElement>('.matrix .line');
+  const row = document.querySelector<HTMLElement>('.matrix button.line');
   if (row) focusStop(row);
 }
 function resize(dr: number, dc: number): void {
@@ -59,6 +59,8 @@ function take(rows: string[][]): void {
 
 const show = (rows: string[][]) => `\\begin{pmatrix}${rows.map((r) => r.join('&')).join('\\\\')}\\end{pmatrix}`;
 const SIGN: Record<Op, string> = { mul: 'A\\cdot B=', add: 'A+B=', sub: 'A-B=', solve: 'A^{-1}\\cdot B=', rref: '' };
+const toggle = (o: Op) => () => { op.value = op.value === o ? null : o; out.value = null; sizing.value = false; };
+const swap = (to: 'A' | 'B') => { if (which.value !== to) { which.value = to; facts.value = null; } };
 
 export function Matrix() {
   const m = current().value;
@@ -77,7 +79,9 @@ export function Matrix() {
     }, 120);
     return () => clearTimeout(timer);
   }, [...both, which.value, op.value, engineState.value]);
-  useEffect(() => onCommand({ ok: () => (cellAt() ? forward() : false), equals: () => (cellAt() ? forward() : false) }), []);
+  useEffect(() => onCommand({ ok: () => (cellAt() ? forward() : false), equals: () => (cellAt() ? forward() : false),
+    // AC räumt erst das Ergebnis weg, danach leert es wie überall das Feld.
+    clear: () => { if (!op.value) return false; op.value = null; } }), []);
   useLayoutEffect(() => {
     if (!sizing.value) return;
     const done = () => { sizing.value = false; };
@@ -85,23 +89,26 @@ export function Matrix() {
   }, [sizing.value]);
   useEffect(() => { focusCell(0, 0); return () => { sizing.value = false; }; }, [which.value]);
 
-  const toggle = (o: Op) => () => { op.value = op.value === o ? null : o; out.value = null; sizing.value = false; };
-  useSoft([
-    { label: `→ ${other}`, act: () => { which.value = other; facts.value = null; } }, { label: t('Größe'), act: () => { sizing.value = !sizing.value; }, on: sizing.value },
-    { label: 'A·B', act: toggle('mul'), on: op.value === 'mul' }, { label: 'A+B', act: toggle('add'), on: op.value === 'add' }, { label: 'A−B', act: toggle('sub'), on: op.value === 'sub' },
-    { label: 'A⁻¹·B', act: toggle('solve'), on: op.value === 'solve' },
-  ]);
-
   const f = facts.value;
   const o = op.value;
   const r = out.value;
-  const value = (name: string, tex: string) => <Line key={name} title={t('Ins Rechenfeld übernehmen')} onClick={() => toCalc(tex)} end={<Tex>{tex}</Tex>}><span>{name}</span></Line>;
-  const grid = (name: string, rows: string[][], tex = '') => <Line key={name} title={t('Als Matrix übernehmen')} onClick={() => take(rows)} end={<Tex>{`${tex}${show(rows)}`}</Tex>}><span>{name}</span></Line>;
+  const calc = (o: Op, label: string, name: string, more = true) => ({ label, name, act: toggle(o), on: op.value === o, more });
+  useSoft([
+    { label: t('Matrix {name}', { name: other }), act: () => swap(other) },
+    { label: t('Größe'), act: () => { sizing.value = !sizing.value; }, on: sizing.value },
+    calc('mul', t('A mal B'), t('A mal B'), false),
+    { label: t('Übernehmen'), name: t('Ergebnis als {name} übernehmen', { name: which.value }), act: () => { if (r?.ok) take(r.rows); }, off: !o || !r?.ok || !toCells(r.rows), more: true },
+    calc('add', 'A + B', t('A plus B')), calc('sub', 'A − B', t('A minus B')),
+    calc('solve', 'A⁻¹ · B', t('A hoch −1 mal B')), calc('rref', t('Stufenform'), t('Stufenform von {name}', { name: which.value })),
+  ]);
+
+  const value = (name: string, tex: string) => <Line key={name} onClick={() => toCalc(tex)} end={<Tex>{tex}</Tex>}><span>{name}</span></Line>;
+  const grid = (name: string, rows: string[][]) => <Line key={name} onClick={() => take(rows)} end={<Tex>{show(rows)}</Tex>}><span>{name}</span></Line>;
   return (
     <div class="view matrix">
       <div class={`edit${sizing.value ? ' sizing' : ''}`}>
-        <span class="name"><b>{which.value}</b><small>{m.rows} × {m.cols}</small></span>
-        <div class="brackets" style={{ gridTemplateColumns: `repeat(${m.cols},minmax(0,1fr))` }}>
+        <div class="names">{(['A', 'B'] as const).map((n) => <button type="button" key={n} data-skip tabIndex={-1} aria-pressed={n === which.value} onClick={() => swap(n)}>{n}</button>)}</div>
+        <div class={`brackets${m.cols > 3 || m.rows > 3 ? ' many' : ''}`} key={which.value} style={{ gridTemplateColumns: `repeat(${m.cols},minmax(0,1fr))` }}>
           {cut(m).map((row, y) => row.map((v, x) => (
             <input key={`${which.value}${y},${x}`} type="text" data-only="number" data-at={`${y},${x}`} data-decimal="," value={localize(v)} aria-label={t('Zeile {r}, Spalte {c}', { r: y + 1, c: x + 1 })} spellcheck={false}
               onFocus={(e) => e.currentTarget.select()}
@@ -109,22 +116,26 @@ export function Matrix() {
           )))}
         </div>
       </div>
-      {sizing.value && <p class="note">{t('↑ ↓ ändert die Zeilen, ← → die Spalten, OK ist fertig.')}</p>}
-      <div class="rows">
-        {!f && engineState.value !== 'ready' && <p class="empty">{t('Der exakte Rechenkern lädt …')}</p>}
-        {o && r && (r.ok ? grid(t('Ergebnis'), r.rows, SIGN[o]) : <p class="error" role="status">{message(r.error)}</p>)}
-        {f && !f.ok && <p class="error" role="status">{message(f.error)}</p>}
-        {f?.ok && (
-          <>
-            {f.det !== null && value(t('Determinante'), f.det)}
-            {f.det !== null && (f.inverse ? grid(t('Inverse'), f.inverse) : <p class="note">{t('Inverse')}: {t('gibt es nicht, die Determinante ist 0')}</p>)}
-            {value(t('Rang'), String(f.rank))}
-            {f.eigen?.map((e, i) => value(f.eigen!.length > 1 ? `${t('Eigenwert')} ${i + 1}` : t('Eigenwert'), e))}
-            {grid(t('Transponiert'), f.transposed)}
-            <Line onClick={toggle('rref')} current={o === 'rref'}><span>{t('Stufenform berechnen')}</span></Line>
-          </>
-        )}
-      </div>
+      {sizing.value && <p class="size"><span>{t('Zeilen')} <b>{m.rows}</b> ↕</span><span>{t('Spalten')} <b>{m.cols}</b> ↔</span></p>}
+      {o ? (
+        <div class="rows result" key={o} role="status">
+          {r && (r.ok ? <Line onClick={() => take(r.rows)} end={<span class="main"><Tex>{show(r.rows)}</Tex></span>}>{SIGN[o] ? <Tex>{SIGN[o]}</Tex> : <span>{t('Stufenform')}</span>}</Line> : <p class="error">{message(r.error)}</p>)}
+        </div>
+      ) : (
+        <div class="rows">
+          {!f && engineState.value !== 'ready' && <p class="empty">{t('Der exakte Rechenkern lädt …')}</p>}
+          {f && !f.ok && <p class="error" role="status">{message(f.error)}</p>}
+          {f?.ok && (
+            <>
+              {f.det !== null && value(t('Determinante'), f.det)}
+              {f.det !== null && (f.inverse ? grid(t('Inverse'), f.inverse) : <div class="line"><span class="start"><span>{t('Inverse')}</span></span><span class="end">{t('gibt es nicht')}</span></div>)}
+              {f.eigen?.map((e, i) => value(f.eigen!.length > 1 ? `${t('Eigenwert')} ${i + 1}` : t('Eigenwert'), e))}
+              {value(t('Rang'), String(f.rank))}
+              {grid(t('Transponiert'), f.transposed)}
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

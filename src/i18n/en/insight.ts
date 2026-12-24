@@ -1,10 +1,11 @@
 export default {
   // Ansicht
-  'Stellen': 'Digits', 'Weniger': 'Fewer',
-  'Diese Zeile hat keinen Wert zum Einsetzen': 'This row has no value to insert', 'Kalkül sieht sich den Wert an …': 'Kalkül is looking at the value …', 'Kalkül prüft …': 'Kalkül is checking …',
+  'Stellen': 'Digits',
+  'Diese Zeile hat keinen Wert zum Einsetzen': 'This row has no value to insert', 'Kalkül prüft …': 'Kalkül is checking …',
   'Wähle zuerst eine Rechnung.': 'Choose a calculation first.', 'Zahlenstrahl, ← und → ändern den Ausschnitt': 'Number line, ← and → change the range', 'Kurve, ← und → ändern den Ausschnitt': 'Curve, ← and → change the range',
   '{n} Stellen nach dem Komma': '{n} decimal places', 'Alle Stellen, danach kommen nur Nullen': 'All digits, only zeros follow', 'Realteil': 'Real part', 'Imaginärteil': 'Imaginary part',
-  'rechts': 'right', 'weiter': 'further', 'näher': 'closer', 'Geometrische Ansicht der komplexen Zahl': 'Picture of the complex number',
+  'rechts': 'right', 'Geometrische Ansicht der komplexen Zahl': 'Picture of the complex number',
+  '− Stellen': '− Digits', '+ Stellen': '+ Digits', 'Alles zeigen': 'Show all', 'Zahlenstrahl': 'Number line',
   // Ganze Zahlen
   'Primzahl': 'Prime number', 'Ja, die {n}. in der Reihe': 'Yes, number {n} in the list', 'Ja, nur durch 1 und sich selbst teilbar': 'Yes, only divisible by 1 and itself', 'Nein': 'No', 'Nein, die kleinste ist 2': 'No, the smallest is 2',
   'Primfaktoren': 'Prime factors', '{n} Teiler': '{n} divisors', 'Anzahl der Teiler': 'Number of divisors', 'Quadratzahl': 'Square number', 'Kubikzahl': 'Cube number', 'Potenz': 'Power', 'Vollkommene Zahl': 'Perfect number', 'Summe der eigenen Teiler': 'sum of its own divisors',

@@ -1,10 +1,9 @@
 // Startet Kalkül in einem eigenen, unsichtbaren Edge. Der Entwicklungsserver muss laufen (npm run dev).
 import { chromium } from '@playwright/test';
 
-export async function open({ width = 480, height = 900, scale = 1, url = 'http://localhost:1420', engine = true, locale = 'de-DE', welcome = false } = {}) {
+export async function open({ width = 480, height = 900, scale = 1, url = 'http://localhost:1420', engine = true, locale = 'de-DE' } = {}) {
   const browser = await chromium.launch({ channel: 'msedge' });
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, locale, permissions: ['clipboard-read', 'clipboard-write'] });
-  if (!welcome) await context.addInitScript(() => localStorage.setItem('kalkuel.welcome', 'true'));
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const errors = [];

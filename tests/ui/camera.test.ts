@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { curve, framed, glide, gridStep, minorSteps, pan, readWheel, settledAt, toPixel, toWorld, zoomAt } from '../../src/ui/camera';
+import { curve, framed, glide, gridStep, pan, readWheel, settledAt, toPixel, toWorld, zoomAt } from '../../src/ui/camera';
 
 const cam = { x: 1, y: 2, sx: 0.02, sy: 0.02 };
 const size = { w: 400, h: 300 };
@@ -62,8 +62,8 @@ test('Ausschnitt füllt die Fläche', () => {
   expect(toPixel(c, size, -2, 30)).toEqual({ px: 0, py: 0 });
   expect(toPixel(c, size, 6, 0)).toEqual({ px: 400, py: 300 });
 });
-test('Teilstriche', () => {
-  expect(minorSteps(1)).toBe(10);
-  expect(minorSteps(0.2)).toBe(4);
-  expect(minorSteps(5000)).toBe(5);
+test('Platz für den Term: der Ausschnitt beginnt darunter', () => {
+  const c = framed({ x0: -2, x1: 6, y0: 0, y1: 30 }, size, 40);
+  expect(toPixel(c, size, 0, 30).py).toBeCloseTo(40, 9);
+  expect(toPixel(c, size, 0, 0).py).toBeCloseTo(300, 9);
 });

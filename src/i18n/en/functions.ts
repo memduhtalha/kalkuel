@@ -3,7 +3,7 @@ export default {
   'ggT': 'gcd', 'kgV': 'lcm', 'runden': 'round', 'ganz': 'trunc', 'abrunden': 'floor', 'aufrunden': 'ceil', 'zufall': 'random', 'istprim': 'isprime',
   'vereinfachen': 'simplify', 'ausmult': 'expand', 'faktor': 'factor', 'konj': 'conj', 'Arg': 'arg',
   // Tasten
-  'Zweitbelegung': 'Second function', 'Verlauf': 'History', 'Kopieren': 'Copy', 'Letztes Ergebnis kopieren': 'Copy last result', 'Variablen': 'Variables', 'Sichern': 'Store',
+  'Zweitbelegung': 'Second function', 'Verlauf': 'History', 'Kopieren': 'Copy', 'Variablen': 'Variables', 'Sichern': 'Store',
   'In Variable speichern': 'Store in a variable', 'Rückgängig': 'Undo', 'Vor': 'Redo', 'Wiederholen': 'Redo', 'Suche': 'Find', 'Funktion suchen': 'Find a function', 'Hilfe': 'Help',
   'Quadrat': 'Square', 'Quadratwurzel': 'Square root', 'Hochzahl': 'Exponent', 'n-te Wurzel': 'nth root', 'Klammern': 'Brackets', 'Betrag': 'Absolute value',
   'Hoch': 'Up', 'Links': 'Left', 'Rechts': 'Right', 'Runter': 'Down', 'Nächstes Feld': 'Next field',

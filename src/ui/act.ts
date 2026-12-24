@@ -1,8 +1,8 @@
-import { engine, busy, mode, second, sheet, abc, hexKeys, shift, angle, say, big } from './state';
+import { engine, busy, mode, power, second, sheet, abc, hexKeys, shift, angle, say, big } from './state';
 import { AREAS, type Mode } from './areas';
 import { type Action, type Command, type Key, LETTERS } from './keys';
 import { activate, active, type Dir, moveFocus } from './nav';
-import { softKeys } from './soft';
+import { more, softKeys } from './soft';
 import { nextPlaceholder } from './field';
 import { continues, editCommand, getField, handler, insert, textField, write } from './target';
 import { t } from '../i18n';
@@ -72,6 +72,11 @@ function ok(): void {
 }
 
 export function perform(a: Action): void {
+  // Die Liste hinter „Mehr“ fängt nur ab, womit man in ihr wählt; alles andere schließt sie und wirkt normal.
+  if (more.value !== null) {
+    if ('cmd' in a && handler(a.cmd, 20)) return void run(a.cmd, 20);
+    more.value = null;
+  }
   const open = sheet.value;
   if (!('cmd' in a)) {
     if (open && textField()) return insert(a);
@@ -85,6 +90,8 @@ export function perform(a: Action): void {
   switch (c) {
     case 'second': return;
     case 'menu': case 'history': case 'vars': case 'search': case 'help': case 'settings': sheet.value = open === c ? null : c; return;
+    case 'home': return openMode('calc');
+    case 'off': power.value = 'closing'; return;
     case 'angle': angle.value = angle.value === 'rad' ? 'deg' : 'rad'; return;
     case 'copy': run('copy'); return;
     case 'ok': return ok();
@@ -148,7 +155,8 @@ export function press(k: Key, alt: boolean): void {
 }
 
 export function pressSoft(i: number): void {
-  const s = softKeys.value[i];
-  if (s && !s.off) s.act();
+  if (i === 3 && softKeys.value.rest.length) { more.value = more.value === null ? 0 : null; return; }
+  more.value = null;
+  softKeys.value.row[i]?.act();
 }
 export const toggleBig = () => (big.value = !big.value);

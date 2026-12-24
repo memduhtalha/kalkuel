@@ -9,7 +9,7 @@ import { AREAS, type Mode } from './areas';
 import type { SoundStyle } from './sound';
 
 export type { Mode };
-export type Sheet = 'welcome' | 'menu' | 'history' | 'vars' | 'search' | 'help' | 'settings' | 'licenses' | 'steps' | 'insight' | 'unitpicker' | null;
+export type Sheet = 'menu' | 'history' | 'vars' | 'search' | 'help' | 'settings' | 'licenses' | 'steps' | 'insight' | 'unitpicker' | null;
 
 export interface Entry {
   id: number;
@@ -22,6 +22,8 @@ export interface Entry {
   decimal: boolean;
   /** Ans zum Zeitpunkt der Rechnung, damit der Lösungsweg auch später stimmt. */
   before?: Expr | null;
+  /** Nur bei Gleichungen: das Urteil, zum Beispiel „Stimmt“. */
+  said?: string;
 }
 export interface Stored { latex: string; expr: Expr }
 
@@ -74,7 +76,10 @@ effect(() => { if (globalThis.document) document.documentElement.lang = lang.val
 
 const EXAMPLE = 'def ggT(a, b):\n    while b:\n        a, b = b, a % b\n    return a\n\nprint(ggT(84, 36))';
 
-export const mode = signal<Mode>(AREAS.some((a) => a.id === savedMode) ? savedMode! : 'calc');
+/** Kalkül startet immer im Rechnen; `lastMode` merkt sich nur, wo der Cursor im Menü steht. */
+export const mode = signal<Mode>('calc');
+export const lastMode = signal<Mode>(AREAS.some((a) => a.id === savedMode) ? savedMode! : 'calc');
+effect(() => { if (mode.value !== 'calc') lastMode.value = mode.value; });
 export const angle = signal<Angle>(saved.angle ?? 'rad');
 export const theme = signal<'graphit' | 'hell'>(saved.theme ?? 'graphit');
 export const volume = signal(saved.volume ?? 0.7);
@@ -106,10 +111,11 @@ export const hexKeys = signal(false);
 export const shift = signal(false);
 /** Anzeige: dunkles Glas oder matte Tageslichtanzeige. */
 export const screenTheme = persisted<'nacht' | 'tag'>('screen', 'nacht');
-/** Beim allerersten Start kommt eine kurze Begrüßung. */
-const welcomed = persisted('welcome', Object.keys(saved).length > 0);
-export const sheet = signal<Sheet>(welcomed.value ? null : 'welcome');
-effect(() => { if (sheet.value !== 'welcome') welcomed.value = true; });
+export const sheet = signal<Sheet>(null);
+/** Einschalten, Betrieb, Ausschalten. */
+export const power = signal<'boot' | 'on' | 'closing' | 'off'>('boot');
+/** Diese Taste leuchtet, weil die Suche gerade auf sie zeigt. */
+export const glow = signal<{ id: string; alt: boolean } | null>(null);
 export const toast = signal('');
 export const busy = signal(false);
 export const engineState = signal<'loading' | 'ready' | 'failed'>('loading');
@@ -133,7 +139,7 @@ const save = (data: Saved) => {
 };
 effect(() =>
   save({
-    mode: mode.value, lang: lang.value, angle: angle.value, theme: theme.value, volume: volume.value, tilt: tilt.value,
+    mode: lastMode.value, lang: lang.value, angle: angle.value, theme: theme.value, volume: volume.value, tilt: tilt.value,
     format: numberFormat.value, soundStyle: soundStyle.value, onTop: onTop.value, entries: entries.value.slice(-1000),
     vars: vars.value, ans: ans.value, functions: functions.value, equation: equation.value, code: code.value, matrix: matrix.value, bits: bits.value,
   }),

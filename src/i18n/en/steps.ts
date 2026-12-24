@@ -1,7 +1,8 @@
 export default {
   // Ansicht
   'Kalkül sucht den Weg …': 'Kalkül is finding the way …', 'Aufgabe': 'Problem', 'Ergebnis': 'Result', 'Weiter': 'Next', 'Zurück': 'Back', 'Alle': 'All', 'Einsetzen': 'Insert', 'Schließen': 'Close', 'Einblick': 'Insight', 'Variante': 'Method',
-  '{n} von {m}': '{n} of {m}', 'OK zeigt die Zwischenschritte': 'OK shows the steps in between', 'OK schließt die Zwischenschritte': 'OK hides the steps in between', 'Das lässt sich nicht einsetzen': 'This cannot be inserted', 'für': 'for', 'sonst': 'otherwise',
+  '{n} von {m}': '{n} of {m}', 'Das lässt sich nicht einsetzen': 'This cannot be inserted', 'für': 'for', 'sonst': 'otherwise',
+  'Genauer': 'Details', 'Alle Schritte zeigen': 'Show all steps', 'Anders rechnen: {name}': 'Another way: {name}', 'Ergebnis einsetzen': 'Insert the result', 'Diese Zeile kopieren': 'Copy this line',
   // Überschriften
   'Rechnung': 'Calculation', 'Bruchrechnung': 'Fractions', 'Prozentrechnung': 'Percentages', 'Wurzel ziehen': 'Taking a root', 'Primfaktoren': 'Prime factors', 'Größter gemeinsamer Teiler': 'Greatest common divisor', 'Kleinstes gemeinsames Vielfaches': 'Least common multiple',
   'Zerlegen in Faktoren': 'Factoring', 'Ausmultiplizieren': 'Expanding', 'Vereinfachen': 'Simplifying', 'Ableitung': 'Derivative', 'Stammfunktion': 'Antiderivative', 'Bestimmtes Integral': 'Definite integral', 'Grenzwert': 'Limit', 'Summe': 'Sum', 'Produkt': 'Product',

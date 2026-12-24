@@ -1,8 +1,9 @@
 export default {
   // Oberfläche
-  'Suchen': 'Find', 'Gesucht': 'Solve for', 'Einheit': 'Unit', 'Einsetzen': 'Insert', 'Beispiel': 'Example', 'Leeren': 'Clear', 'Liste': 'List', 'Öffnen': 'Open', 'Gruppe': 'Group', 'Zuletzt': 'Recent',
-  'Formel suchen, zum Beispiel Kreis': 'Find a formula, for example circle', 'Formel suchen': 'Find a formula', 'Nichts gefunden.': 'Nothing found.', 'Hier stehen bald die Formeln, die du zuletzt benutzt hast.': 'The formulas you used last will appear here.',
-  'gesucht': 'wanted', 'oder': 'or', 'Einheit von {name}': 'Unit of {name}', 'Es fehlt noch: {names}': 'Still missing: {names}', 'Das ist keine Zahl. So geht es: {a} oder 3/4.': 'That is not a number. Try {a} or 3/4.',
+  'Alle Felder leeren': 'Clear all fields', 'Andere Formel': 'Another formula',
+  'Suchen': 'Find', 'Gesucht': 'Solve for', 'Einheit': 'Unit', 'Einsetzen': 'Insert', 'Beispiel': 'Example', 'Leeren': 'Clear', 'Liste': 'List', 'Gruppe': 'Group', 'Zuletzt': 'Recent',
+  'Formel suchen': 'Find a formula', 'Nichts gefunden.': 'Nothing found.',
+  'oder': 'or', 'Einheit von {name}': 'Unit of {name}',
   '{name}: Der Wert muss größer als {a} sein.': '{name}: The value must be greater than {a}.', '{name}: Der Wert muss mindestens {a} sein.': '{name}: The value must be at least {a}.', '{name}: Der Wert muss zwischen {a} und {b} liegen.': '{name}: The value must be between {a} and {b}.',
   '{name}: Es muss eine ganze Zahl sein.': '{name}: It must be a whole number.', 'Rechnerisch wäre es {v}.': 'The math gives {v}.', 'Jeder Wert passt.': 'Any value fits.', 'Mit diesen Werten gibt es keine Lösung.': 'There is no solution for these values.',
   'Alle Werte passen genau zusammen.': 'All values fit together exactly.', 'Alle Werte passen zusammen, wenn man rundet.': 'All values fit together when rounded.', 'Das passt nicht zusammen. Mit den übrigen Werten wäre es {name} = {v}.': 'These do not fit together. The other values give {name} = {v}.',

@@ -11,7 +11,7 @@ import './steps.css';
 
 interface Step { rule: string; args?: Record<string, string>; math: string; detail?: string[]; sub?: Step[] }
 interface Way { ok: true; title: string; steps: Step[]; ways?: { name: string; steps: Step[] }[]; result: Answer | Solved }
-/** Eine Zeile auf dem Maßband: ein Schritt oder eines der Ergebnisse am Ende. */
+/** Eine Zeile des Wegs: ein Schritt oder eines der Ergebnisse am Ende. */
 interface Row { key: string; depth: number; step?: Step; answer?: Answer; tex?: string; text?: string; parent?: string }
 
 /** Der zuletzt gewählte Rechenweg gilt auch für die nächste Gleichung. */
@@ -112,10 +112,10 @@ export function Steps() {
 
 function Waiting({ text, task }: { text: string | null; task?: string }) {
   useEffect(() => onCommand({ ok: () => (text ? close() : undefined), equals: () => (text ? close() : undefined) }, 10), [text]);
-  useSoft([text && task ? { label: t('Einblick'), act: () => { sheet.value = 'insight'; } } : null, null, null, null, null, { label: t('Schließen'), act: close }], 10);
+  useSoft([text && task ? { label: t('Einblick'), act: () => { sheet.value = 'insight'; } } : null, null, null, { label: t('Schließen'), act: close }], 10);
   return (
     <div class="steps">
-      {task && <Formula class="task">{task}</Formula>}
+      {task && <div class="asked"><Formula class="task">{task}</Formula></div>}
       <p class="empty">{text ?? <><span class="spin" />{engineState.value === 'loading' ? t('Der exakte Rechenkern lädt …') : t('Kalkül sucht den Weg …')}</>}</p>
     </div>
   );
@@ -136,6 +136,8 @@ function Tape({ task, way }: { task: string; way: Way }) {
   // `shown` zählt die aufgedeckten Schritte; der letzte ist das Ergebnis.
   const [{ at, shown, open }, set] = useState({ at: '1', shown: 1, open: new Set<string>() });
   const total = steps.length + 1;
+  /** „Alle“ zeigt auch die Sätze der anderen Schritte, sonst stehen dort nur ihre Formeln. */
+  const full = shown === Infinity;
   const ends = results(way.result);
   const rows = [...rowsOf(steps.slice(0, shown), open), ...(shown >= total ? ends : [])];
   const here = Math.max(0, rows.findIndex((r) => r.key === at));
@@ -161,10 +163,10 @@ function Tape({ task, way }: { task: string; way: Way }) {
     if (!now.delete(key)) now.add(key);
     set({ at: key, shown, open: now });
   };
-  const all = () => set(shown < total ? { at, shown: Infinity, open } : { at: '1', shown: 1, open: new Set() });
+  const all = () => set({ at, shown: !full ? Infinity : row.step ? Number(at.split('.')[0]) : total, open });
   const other = () => {
     favourite.value = names[(chosen + 1) % names.length]!;
-    set({ at: '1', shown: shown < total ? 1 : Infinity, open: new Set() });
+    set({ at: '1', shown: full ? Infinity : 1, open: new Set() });
   };
   const ok = () => (row.step?.sub ? toggle(row.key) : row.answer ? put(row.answer) : here === rows.length - 1 && shown >= total ? close() : next());
   /** Zu breite Formeln schieben sich erst seitlich, dann öffnet → und schließt ← die Zwischenschritte. */
@@ -187,39 +189,38 @@ function Tape({ task, way }: { task: string; way: Way }) {
   }, 10), []);
   const last = here === rows.length - 1 && shown >= total;
   useSoft([
-    { label: t('Weiter'), act: next, off: last }, { label: t('Zurück'), act: back, off: !here }, { label: t('Alle'), act: all, on: shown >= total },
-    names.length > 1 ? { label: t('Variante'), act: other } : null, { label: t('Einsetzen'), act: () => answer && put(answer), off: !answer }, { label: t('Schließen'), act: close },
+    { label: t('Weiter'), act: next, off: last }, { label: t('Zurück'), act: back, off: !here },
+    { label: t('Genauer'), act: () => toggle(row.key), on: open.has(row.key), off: !row.step?.sub },
+    { label: t('Alle'), name: t('Alle Schritte zeigen'), act: all, on: full, more: true },
+    { label: t('Variante'), name: t('Anders rechnen: {name}', { name: t(names[(chosen + 1) % names.length] ?? '') }), act: other, off: names.length < 2, more: true },
+    { label: t('Einsetzen'), name: t('Ergebnis einsetzen'), act: () => answer && put(answer), off: !answer, more: true },
+    { label: t('Kopieren'), name: t('Diese Zeile kopieren'), act: copy, off: !row.step && !row.answer?.latex && !row.tex, more: true },
   ], 10);
-  // Das Band läuft unter der Marke durch: Der aktuelle Schritt steht immer etwa auf gleicher Höhe.
+  // Der aktuelle Schritt steht immer etwa auf gleicher Höhe, darüber bleibt Platz für die letzten.
   useLayoutEffect(() => {
     const box = tape.current!;
     const el = box.querySelector<HTMLElement>('[aria-current]');
-    if (el) roll(el.offsetTop - Math.max(0, Math.min(box.clientHeight * 0.18, box.clientHeight - el.offsetHeight - 8)));
+    if (el) roll(el.offsetTop - Math.max(0, Math.min(box.clientHeight * 0.42, box.clientHeight - el.offsetHeight - 8)));
   }, [at, shown, open, chosen]);
 
   return (
     <div class="steps">
-      <Formula class="task">{task}</Formula>
-      <h3 class="head"><span>{t(way.title)}{names.length > 1 && <b>{t(names[chosen]!)}</b>}</span><span>{t('{n} von {m}', { n: Math.min(row.step ? Number(row.key.split('.')[0]) : steps.length, steps.length), m: steps.length })}</span></h3>
-      <div class="tape" ref={tape} onScrollEnd={(e) => { aim.current = e.currentTarget.scrollTop; }} role="list" aria-live="polite">
+      <div class="asked"><Formula class="task">{task}</Formula><small>{t('{n} von {m}', { n: Math.min(row.step ? Number(row.key.split('.')[0]) : steps.length, steps.length), m: steps.length })}</small></div>
+      <div class="tape" ref={tape} onScroll={(e) => e.currentTarget.classList.toggle('deep', e.currentTarget.scrollTop > 4)} onScrollEnd={(e) => { aim.current = e.currentTarget.scrollTop; }} role="list" aria-live="polite" aria-label={t(way.title)}>
         {rows.map((r) => {
           const now = r === row;
           const click = () => (now && r.step?.sub ? toggle(r.key) : set({ at: r.key, shown, open }));
           if (!r.step) return (
             <div key={`${chosen}${r.key}`} class="step end" role="listitem" aria-current={now ? 'step' : undefined} onClick={click}>
-              {r.key === '=0' && <span class="n">=</span>}
-              {r.key === '=0' && <p class="rule">{t('Ergebnis')}</p>}
               {r.text ? <p class="says">{r.text}</p> : <div class="answer">{r.tex && <Tex>{words(r.tex)}</Tex>}{r.answer && <Result value={r.answer.latex ? { ...r.answer, latex: words(r.answer.latex) } : r.answer} decimal={false} />}</div>}
             </div>
           );
           const { step } = r;
           return (
-            <div key={`${chosen}:${r.key}`} class={`step d${Math.min(r.depth, 4)}`} role="listitem" aria-current={now ? 'step' : undefined} aria-expanded={step.sub ? open.has(r.key) : undefined} onClick={click}>
-              <span class="n">{r.key}</span>
-              <Rule step={step} />
+            <div key={`${chosen}:${r.key}`} class={`step d${Math.min(r.depth, 3)}`} role="listitem" aria-current={now ? 'step' : undefined} aria-expanded={step.sub ? open.has(r.key) : undefined} onClick={click}>
+              {(now || full) && <Rule step={step} />}
               {now && step.detail?.map((d) => <Formula key={d} class="detail">{d}</Formula>)}
               <Formula class="math">{step.math}</Formula>
-              {step.sub && <span class="more">{now ? (open.has(r.key) ? t('OK schließt die Zwischenschritte') : t('OK zeigt die Zwischenschritte')) : open.has(r.key) ? '−' : `+${step.sub.length}`}</span>}
             </div>
           );
         })}

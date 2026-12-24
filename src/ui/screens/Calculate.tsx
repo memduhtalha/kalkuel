@@ -6,7 +6,7 @@ import { approxLatex, type Approx, localLatex, NORMAL } from '../../core/format'
 import { canonical, parse, isEquation, parseEquation } from '../../core/parse';
 import type { Answer } from '../../engine/client';
 import { message, t } from '../../i18n';
-import { type Dial, otherNumber, shiftPlace, shown, startDial, turn } from '../dial';
+import { braced, type Dial, otherNumber, shiftPlace, shown, startDial, turn } from '../dial';
 import { resetTyping } from '../field';
 import { MathInput, readLatex } from '../MathInput';
 import { Ruler } from '../Ruler';
@@ -81,7 +81,7 @@ export async function calculate(decimal = false): Promise<void> {
   // Eine Gleichung hat kein Ergebnis, aber eine Antwort: Stimmt sie, immer, nie oder nur für bestimmte Werte?
   if (isEquation(input)) {
     const s = toSubject(input);
-    if (s) { subject.value = s; sheet.value = 'insight'; return; }
+    if (s) return check(input, s);
   }
   const r = parse(readLatex(input));
   if (!r.ok) {
@@ -121,6 +121,21 @@ export async function calculate(decimal = false): Promise<void> {
   if (draft.value === input) setDraft('');
 }
 
+/** Gleichung: Die Lösungen kommen in den Verlauf wie jedes andere Ergebnis. Mehr dazu zeigt der Einblick. */
+async function check(input: string, s: Subject): Promise<void> {
+  busy.value = true;
+  const a = await engine.run<{ ok: true; title?: string; latex?: string }>({ kind: 'insight', what: 'check', expr: s.expr, sides: s.sides, env: s.env, angle: s.angle }, 20_000);
+  busy.value = false;
+  if (!a.ok) { if (a.error.kind !== 'aborted') error.value = a.error; return; }
+  entries.value = [...entries.value, { id: Date.now(), input, angle: s.angle, latex: a.latex ?? null, approx: null, plusC: false, notes: [], decimal: false, before: s.env.ans, said: a.title ?? '' }];
+  preview.value = null;
+  if (draft.value === input) setDraft('');
+}
+/** Ergebnis einer Zeile: Zahl, Lösungen oder ein Urteil wie „Stimmt“. */
+export const Outcome = ({ e }: { e: Entry }) => (e.said && !e.latex ? <span class="main said">{t(e.said)}</span> : <Result value={e} decimal={e.decimal} />);
+/** Aus „x = 2; x = 3“ die erste Lösung. */
+const firstSolution = (latex: string | null) => /^[a-zA-Z]\s*=\s*([^;]+)/.exec(latex ?? '')?.[1]?.trim() ?? '';
+
 /** M+ und M−: letztes Ergebnis zum Speicher M dazuzählen oder abziehen. */
 export async function memory(sign: 1 | -1): Promise<void> {
   if (!ans.value) return say(t('Es gibt noch kein Ergebnis'));
@@ -137,11 +152,11 @@ export async function memory(sign: 1 | -1): Promise<void> {
 
 export function copy(e: Entry | undefined, form: 'latex' | 'text' = 'latex'): void {
   if (!e) return say(t('Es gibt noch kein Ergebnis'));
-  const text = form === 'text' || !e.latex ? plainText(e) : localLatex(e.latex) + (e.plusC ? '+C' : '');
+  const text = e.said && !e.latex ? t(e.said) : form === 'text' || !e.latex ? plainText(e) : localLatex(e.latex) + (e.plusC ? '+C' : '');
   void navigator.clipboard.writeText(text).then(() => say(t('Kopiert: {text}', { text: text.length > 34 ? `${text.slice(0, 32)}…` : text })), () => say(t('Kopieren ging nicht')));
 }
 
-export const useResult = (e: Entry) => insertLatex(e.id === entries.value.at(-1)?.id && (e.latex?.length ?? 99) > 14 ? '\\mathrm{Ans}' : e.latex ?? (e.approx ? approxLatex(e.approx, NORMAL) : ''));
+export const useResult = (e: Entry) => insertLatex(e.said !== undefined ? firstSolution(e.latex) : e.id === entries.value.at(-1)?.id && (e.latex?.length ?? 99) > 14 ? '\\mathrm{Ans}' : e.latex ?? (e.approx ? approxLatex(e.approx, NORMAL) : ''));
 function insertLatex(latex: string): void {
   const f = getField();
   if (!f || !latex) return;
@@ -181,7 +196,7 @@ function explain(view: 'steps' | 'insight'): void {
 
 function openDial(): void {
   if (dial.value) return closeDial(true);
-  const from = (pickedEntry() ?? (draft.value ? undefined : entries.value.at(-1)))?.input ?? draft.value;
+  const from = braced((pickedEntry() ?? (draft.value ? undefined : entries.value.at(-1)))?.input ?? draft.value);
   const d = startDial(from);
   if (!d) return say(t('Hier gibt es keine Zahl zum Drehen'));
   if (draft.value !== from) setDraft(from);
@@ -200,6 +215,8 @@ const move = (d: Dial) => { dial.value = { ...dial.value!, ...d }; };
 
 /** Term mit x in den Graph legen: auf den ersten freien Platz, sonst auf den letzten. */
 export function draw(latex: string): void {
+  // Von einer Gleichung kommen beide Seiten in den Graph; die Schnittpunkte sind die Lösungen.
+  if (isEquation(latex)) return latex.split('=').map((x) => x.trim()).filter((x) => x && x !== '0').forEach(draw);
   const all = [...functions.value];
   const free = all.findIndex((f) => !f.trim());
   if (all.includes(latex)) { /* steht schon dort */ } else if (free >= 0) all[free] = latex;
@@ -300,26 +317,25 @@ export function Calculate() {
 
   const graphable = /(^|[^\\a-zA-Z])x/.test((chosen?.input ?? draft.value) || (entries.value.at(-1)?.input ?? ''));
   useSoft(d ? [
-    { label: t('Fertig'), act: () => closeDial(true), on: true },
+    { label: t('Fertig'), act: () => closeDial(true) },
     { label: t('◂ Zahl'), act: () => move(otherNumber(draft.value, dial.value!, -1)) },
     { label: t('Zahl ▸'), act: () => move(otherNumber(draft.value, dial.value!, 1)) },
-    { label: '−10', act: () => spin(-10) },
-    { label: '+10', act: () => spin(10) },
-    { label: t('Zurück'), act: () => closeDial(false) },
+    { label: t('Abbrechen'), act: () => closeDial(false) },
   ] : chosen ? [
     { label: t('Einsetzen'), act: () => { picked.value = null; useResult(chosen); } },
-    { label: t('Weg'), act: () => explain('steps') },
-    { label: t('Einblick'), act: () => explain('insight') },
-    { label: t('Drehen'), act: openDial },
+    { label: t('Lösungsweg'), act: () => explain('steps') },
     { label: t('Kopieren'), act: () => copy(chosen) },
-    { label: t('Entfernen'), act: () => handler('back', 1)?.() },
+    { label: t('Einblick'), name: t('Mehr zum Ergebnis'), act: () => explain('insight'), more: true },
+    { label: t('Drehen'), name: t('Zahl verstellen'), act: openDial, more: true },
+    { label: t('Entfernen'), act: () => handler('back', 1)?.(), more: true },
   ] : [
-    { label: t('Weg'), act: () => explain('steps'), off: !draft.value && !count },
-    { label: t('Einblick'), act: () => explain('insight'), off: !draft.value && !count },
-    { label: t('Drehen'), act: openDial, off: !draft.value && !count },
+    { label: t('Lösungsweg'), act: () => explain('steps'), off: !draft.value && !count },
     { label: t('Zeichnen'), act: () => draw(draft.value || entries.value.at(-1)!.input), off: !graphable },
-    { label: t('Einheit'), act: () => { sheet.value = 'unitpicker'; } },
     { label: t('Kopieren'), act: () => copy(last()), off: !count },
+    { label: t('Einblick'), name: t('Mehr zum Ergebnis'), act: () => explain('insight'), off: !draft.value && !count, more: true },
+    { label: t('Drehen'), name: t('Zahl verstellen'), act: openDial, off: !draft.value && !count, more: true },
+    { label: t('Einheit'), name: t('Einheit einfügen'), act: () => { sheet.value = 'unitpicker'; }, more: true },
+    { label: t('Variablen'), act: () => { sheet.value = 'vars'; }, more: true },
   ], d ? 1 : 0);
 
   const near = chosen ? chosen.approx : draft.value ? preview.value?.approx : entries.value.at(-1)?.approx;
@@ -328,20 +344,18 @@ export function Calculate() {
   return (
     <div class={`view calc${chosen ? ' browsing' : ''}`}>
       <div class="list" ref={list}>
-        {count === 0 && <p class="empty">{t('Tippe eine Rechnung, zum Beispiel 3/8 + 5/12.')}<br />{t('Das Ergebnis siehst du schon beim Tippen.')}</p>}
         {entries.value.slice(first).map((e, i) => (
           <div class={`entry${i + first === count - 1 ? ' last' : ''}`} key={e.id} aria-selected={e === chosen} onClick={() => { picked.value = e === chosen ? null : e.id; }}>
-            <i>{first + i + 1}</i>
             <span class="q"><Tex>{e.input}</Tex></span>
-            <span class="r"><Result value={e} decimal={e.decimal} /></span>
+            <span class="r"><Outcome e={e} /></span>
             {e.notes.length > 0 && <small>{e.notes.map((n) => t(n)).join(' · ')}</small>}
           </div>
         ))}
       </div>
       <div class={`live${d ? ' dialing' : ''}`} onWheel={(e) => { if (dial.value) spin(e.deltaY < 0 ? 1 : -1); }}>
-        <Ruler value={point} />
+        {d && <Ruler value={point} />}
         {d && <div class="dial-view"><Tex>{shown(draft.value, d)}</Tex></div>}
-        <MathInput value={draft.value} label={t('Rechnung')} hint={t('Rechnung eingeben')} focus
+        <MathInput value={draft.value} label={t('Rechnung')} focus
           onInput={(v) => { draft.value = v; error.value = null; picked.value = null; dial.value = null; }} />
         <Letters input={draft.value} />
         <div class={error.value ? 'a error' : 'a'} role="status">

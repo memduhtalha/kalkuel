@@ -1,38 +1,27 @@
 .formulas .tex{font-size:1.15em}
-.f-body{flex:1;min-height:0;display:flex}
 .view .f-find{flex:none;margin:.3em .9em .4em;font-size:1.1em}
-/* Gruppen als senkrechte Skala: Teilstriche rechts an einer Haarlinie, das Kennzeichen steht bei der gewählten */
-.f-scale{flex:none;width:6.7em;overflow:auto;scrollbar-width:none;padding:.3em 0;cursor:default;border-right:var(--px) solid var(--line)}
-.f-scale span{position:relative;display:block;padding:.36em 1.1em .36em .9em;color:var(--soft);cursor:pointer;white-space:nowrap}
-.f-scale span::after{content:"";position:absolute;right:0;top:50%;width:.5em;height:var(--px);background:var(--soft)}
-.f-scale span::before{content:"";position:absolute;right:0;top:0;width:.28em;height:var(--px);background:var(--line)}
-.f-scale span:hover{color:var(--ink)}.f-scale [aria-selected=true]{color:var(--ink);font-weight:600}
-.f-scale [aria-selected=true]::after{width:.9em;height:max(var(--px)*2,.14em);background:var(--mark)}
-.f-scale:focus [aria-selected=true]{background:var(--tint)}.f-scale:focus [aria-selected=true]::after{background:var(--hot);width:100%;top:auto;bottom:0}
-.f-line{flex-direction:column;align-items:flex-start;gap:.25em;padding-block:.5em .55em;overflow:hidden}
-.f-line .f-name{color:var(--soft);font-size:.92em}.f-line:focus .f-name{color:var(--ink)}
-.f-line .tex{white-space:nowrap}
-.wide .f-line{flex-direction:row;align-items:center;justify-content:space-between;min-height:2.9em}.wide .f-line .f-name{color:var(--ink);font-size:1em}.wide .f-scale{width:8em}
+.f-group{flex:none;margin:0;padding:.35em .9em .3em;font-size:1em;font-weight:400;color:var(--mark)}
+/* Name und Formel in einer Zeile; was nicht passt, rutscht darunter */
+.f-line{flex-wrap:wrap;justify-content:space-between;gap:.1em .9em;min-height:2.7em;border:0;overflow:hidden}
+.f-line .tex{white-space:nowrap;margin-left:auto;color:var(--soft)}.f-line:focus .tex{color:var(--ink)}
 /* Formel */
-.f-top{display:flex;align-items:center;gap:.6em;min-height:3.6em;padding:.3em .9em .35em;border-bottom:var(--px) solid var(--line)}
+.f-top{display:flex;align-items:center;gap:.6em;min-height:3.6em;padding:.4em .9em .6em}
 .f-top>div{flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
-.f-top h2{margin:0 0 .35em;font-size:1em;font-weight:400;color:var(--soft)}.f-top .tex{font-size:1.5em;white-space:nowrap}.f-top.drawn .tex{font-size:1.08em}
+.f-top h2{margin:0 0 .35em;font-size:1em;font-weight:400;color:var(--soft)}.f-top .tex{font-size:1.5em;white-space:nowrap}.f-top.drawn .tex{font-size:1.3em}
 .f-sketch{flex:none;width:9em;height:5.1em;stroke:var(--ink);stroke-width:.8;overflow:visible}
 .f-sketch text{fill:var(--ink);stroke:none;font:italic 9px "Cambria Math",Cambria,serif;text-anchor:middle}
-.f-sketch .dash{stroke:var(--soft);stroke-dasharray:2 2}.f-sketch .hot{stroke:var(--hot);stroke-width:1.4}.f-sketch text.hot{fill:var(--hot);stroke:none;font-weight:700}
+.f-sketch .dash{stroke:var(--soft);stroke-dasharray:2 2}.f-sketch .hot{stroke:var(--mark);stroke-width:1.4}.f-sketch text.hot{fill:var(--mark);stroke:none;font-weight:700}
 .wide .f-sketch{width:17em;height:9.5em}.wide .f-top .tex{font-size:1.8em}.wide .f-top.drawn .tex{font-size:1.45em}
-.f-row{position:relative;display:grid;grid-template-columns:1.8em minmax(0,1fr) 6.2em 5.2em;align-items:center;column-gap:.4em;min-height:2.35em;padding:.12em .5em .12em .9em;border-bottom:var(--px) solid var(--line)}
+.f-row{position:relative;display:grid;grid-template-columns:1.8em minmax(0,1fr) 6.2em 5.2em;align-items:center;column-gap:.4em;min-height:2.35em;padding:.12em .5em .12em .9em}
 .f-row .f-name{color:var(--soft);line-height:1.15;hyphens:auto;overflow-wrap:break-word}.f-row input{width:100%;text-align:right;grid-column:3}
 .f-unit{grid-column:4;grid-row:1;position:relative;padding:.32em .4em;white-space:nowrap;cursor:pointer;color:var(--ink)}.f-unit.fixed{cursor:default;color:var(--soft)}
-.f-unit:not(.fixed)::after{content:"";position:absolute;left:.4em;right:.4em;bottom:.08em;height:.24em;background:repeating-linear-gradient(90deg,var(--line) 0 var(--px),transparent var(--px) .4em)}
-.f-unit:not(.fixed):hover{background:var(--raise)}.f-unit:not(.fixed):focus{background:var(--tint)}.f-unit:not(.fixed):focus::after{background:var(--hot);height:max(var(--px)*2,.13em)}
+.f-unit:not(.fixed):hover{background:var(--raise)}.f-unit:not(.fixed):focus{background:var(--tint);box-shadow:0 max(var(--px)*2,.13em) 0 var(--hot)}
 .wide .f-row{grid-template-columns:3em minmax(0,1fr) 13em 8em;min-height:2.7em}
-.f-row.f-wanted{background:var(--raise);padding-block:.3em}.f-row.f-wanted::before{content:"";position:absolute;left:0;top:0;bottom:0;width:max(var(--px)*2,.16em);background:var(--hot)}
-.f-wanted .f-sym{color:var(--hot)}.f-wanted .f-name{color:var(--ink)}
+.f-row.f-wanted{background:var(--raise);padding-block:.35em}.f-wanted .f-sym{color:var(--mark)}.f-wanted .f-name{color:var(--ink)}.f-wanted input::placeholder{color:var(--mark)}
 .f-outs,.f-why{grid-column:1/-1}
 .f-out{display:flex;align-items:baseline;justify-content:flex-end;gap:.9em;width:100%;padding:.05em .4em .1em;text-align:right;white-space:nowrap;overflow:hidden}
-.f-out .big-value{color:var(--ink)}.f-out .big-value .tex{font-size:1em}.f-out .f-exact{color:var(--mark);overflow:hidden}.f-out small{color:var(--soft);font-size:.9em}
+.f-out .big-value{color:var(--mark);animation:f-in .2s ease-out}@keyframes f-in{from{opacity:0;translate:0 .2em}}.f-out .big-value .tex{font-size:1em}.f-out .f-exact{color:var(--soft);overflow:hidden}.f-out small{color:var(--soft);font-size:.9em}
 .f-out:focus{background:var(--tint)}button.f-out:hover{background:var(--tint)}
-.f-why{margin:0;display:block;white-space:normal;text-align:left;color:var(--warn);line-height:1.35;padding-block:.25em}.f-state{margin:0;padding:.55em .9em;color:var(--warn);line-height:1.35}.f-why.mild,.f-state.mild{color:var(--mark)}
+.f-why{margin:0;display:block;white-space:normal;text-align:left;color:var(--warn);line-height:1.35;padding-block:.25em}.f-state{margin:0;padding:.55em .9em;color:var(--warn);line-height:1.35}.f-why.mild,.f-state.mild{color:var(--soft)}
 .f-sheet .note{font-size:.94em;padding-block:.5em .3em}
 .f-rule{min-height:3.1em}.f-rule .tex{white-space:nowrap}
