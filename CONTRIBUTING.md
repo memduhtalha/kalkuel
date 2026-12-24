@@ -4,13 +4,22 @@ Bug reports, ideas and pull requests are welcome, in English or German. For larg
 
 ## Setup
 
-The [README](README.md#build-from-source) lists what you need. Then run:
+The [README](README.md#build-it-yourself) lists what you need. Then run:
 
 ```powershell
 npm ci
 npm run vendor
 npm run dev
 ```
+
+| Command | Purpose |
+|---|---|
+| `npm run vendor` | puts Pyodide and SymPy into `public/pyodide`, needed once after `npm ci` |
+| `npm run dev` | interface in the browser at http://localhost:1420 |
+| `npm run tauri dev` | the app in its own window |
+| `npm test` | automated tests |
+| `npm run test:usage` | operates the interface in Microsoft Edge, while `npm run dev` is running |
+| `npm run licenses` | regenerates the license list and fails on licenses that are not allowed |
 
 ## Layout
 
@@ -20,7 +29,7 @@ npm run dev
 | `src/engine` | exact math: `exact.py` and the modules next to it use SymPy and run in a web worker through Pyodide |
 | `src/ui` | interface. `areas.ts` lists the areas, `screens/` has one file per area, `views/` the sheets that open on top. |
 | `src/i18n` | translations |
-| `src-tauri` | the Windows app around the interface, and the installer settings |
+| `src-tauri` | the Windows app around the interface, and the updater in `src/update.rs` |
 | `tests` | `*.test.ts` run in Vitest, `usage.mjs` operates the interface in Edge |
 
 Code comments are in German. English comments are fine too.

@@ -1,40 +1,74 @@
+<div align="center">
+
+<img src="src-tauri/icons/icon.svg" width="88" alt="">
+
 # Kalkül
 
-[Deutsch](README.de.md)
+**The scientific calculator for Windows that shows how it got there.**
 
-> **Work in progress.** There is no version to download yet.
+[![CI](https://github.com/memduhtalha/kalkuel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/memduhtalha/kalkuel/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-2f7d6b)](LICENSE)
 
-Kalkül is a scientific calculator for Windows. It works with exact values, so 1/3 stays 1/3 and √2 stays √2, and it shows the decimal value next to the result. It is meant for anyone who calculates: at school, at university or at work.
+English · [Deutsch](README.de.md)
 
-![Kalkül with a calculation on the display](docs/screenshot.png)
+<img src="docs/en/calculate.webp" width="820" alt="Kalkül showing exact results for fractions, roots, a unit conversion and an integral">
 
-## What it does
+</div>
 
-| Area | What it is for |
+> [!NOTE]
+> Kalkül is still in development and has no download yet. Until the first release, you can [build it yourself](#build-it-yourself).
+
+## Why Kalkül
+
+- **Exact results.** 1/3 stays 1/3 and √2 stays √2. The decimal value is shown next to it.
+- **Step-by-step solutions.** Kalkül explains equations, derivatives, integrals and limits one step at a time.
+- **Calculating backwards.** Enter the result you want, and Kalkül adjusts a number in your calculation until it fits.
+- **Units included.** `120 km/h → m/s` is a normal calculation.
+- **Works offline.** There is no account, and your calculations stay on your computer.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/en/solve.webp" width="200" alt="The equation x² = 5x − 6 with its solutions 2 and 3"></td>
+    <td align="center"><img src="docs/en/steps.webp" width="200" alt="Step 3 of 5 of the same equation, using the p-q formula"></td>
+    <td align="center"><img src="docs/en/graph.webp" width="200" alt="Graph of x³ − 3x with the cursor on a minimum"></td>
+    <td align="center"><img src="docs/en/formulas.webp" width="200" alt="Pythagorean theorem with sides 3 and 4 and the result 5"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Solve</b></td>
+    <td align="center"><b>Follow the steps</b></td>
+    <td align="center"><b>Plot</b></td>
+    <td align="center"><b>Use formulas</b></td>
+  </tr>
+</table>
+
+## What's inside
+
+| Area | What it does |
 |---|---|
-| Calculate | Fractions, roots, powers, logarithms, trigonometry and complex numbers, plus derivatives, integrals, limits, sums and products. Units are part of the calculation: 120 km/h → m/s. With history and variables. |
-| Graph | Up to four functions in one plot. Trace a curve, read off exact zeros, extrema and intersections, measure areas, draw tangents, and move sliders for letters such as a in a·sin(x). |
-| Solve | Equations and systems with up to four equations, also with parameters, and a plot of both sides. If there is no exact solution, Kalkül looks for approximate ones and says so. |
-| Table | Values of up to four functions in an endless table. Type an x to jump there. Copies to spreadsheets. |
-| Statistics | Mean, median, quartiles and spread of your data, five kinds of regression, and normal, binomial, Poisson, t and χ² distributions |
-| Units | 16 groups from length to data size, metric and imperial, on two scales that slide against each other |
-| Constants | 48 constants (CODATA 2022) with their uncertainty, ready to insert into a calculation |
-| Formulas | 131 formulas that calculate: fill in what you know and get the missing quantity, with units and a sketch where it helps |
-| Matrix | Determinant, inverse, rank, eigenvalues and transpose for up to 5 × 5, and calculations with two matrices |
-| Number bases | Decimal, hexadecimal, octal and binary with 8 to 64 bits, signed or unsigned. Every bit can be clicked. |
-| Python | Small programs, with SymPy included |
+| **Calculate** | Fractions, roots, logarithms, trigonometry, complex numbers, derivatives, integrals, limits and sums |
+| **Units** | 16 groups, from length to data size |
+| **Formulas** | 136 formulas that work out the missing quantity |
+| **Solve** | Equations and systems of up to four equations, also with parameters |
+| **Graph** | Up to four functions with zeros, extrema, intersections, areas, tangents and sliders |
+| **Table** | Values of up to four functions, ready to copy into a spreadsheet |
+| **Statistics** | Data lists, five kinds of regression and five distributions |
+| **Matrix** | Determinant, inverse, rank and eigenvalues up to 5 × 5 |
+| **Constants** | 48 physical constants (CODATA 2022) with their uncertainty |
+| **Number bases** | Decimal, hexadecimal, octal and binary with 8 to 64 bits |
+| **Python** | Small programs, with SymPy included |
 
-For a result, Kalkül can do more than show a number:
+You can use the keys on the casing, the PC keyboard, a mouse, a touchpad or a touchscreen. The interface is available in English and German.
 
-- **Steps** shows the solution step by step, for equations in several ways.
-- **Insight** tells you what is special about it, such as prime factors, divisors or a known closed form, and checks whether an equation holds always, never or only for certain values.
-- **Dial** turns any number in the calculation while the result follows.
+## Five casings
 
-Everything can be operated with the keys on the casing alone. Mouse, touchpad, touch and the PC keyboard work as well.
+<div align="center">
+<img src="docs/en/casings.webp" width="860" alt="Kalkül in its five casings: graphite, light, Bakelite, celadon and linen">
+</div>
 
-Kalkül runs entirely on your own computer, without internet access and without an account. The interface is available in English and German, and the decimal separator and number format can be set.
+## Updates and privacy
 
-## Build from source
+The app is a single EXE file without an installer. It connects to the internet only to check GitHub for a new version, at most once a day, and you can turn that off. It downloads an update only when you click it, and checks the signature before installing it.
+
+## Build it yourself
 
 You need Windows 11, [Node.js](https://nodejs.org) 24 or newer, [Rust](https://rustup.rs) and the Visual Studio Build Tools with the C++ workload.
 
@@ -45,23 +79,14 @@ npm ci
 npx tauri build --no-bundle
 ```
 
-The program is then at `src-tauri/target/release/kalkuel.exe`. The first build downloads Python packages and Rust crates, so it needs an internet connection.
+The program is then at `src-tauri/target/release/kalkuel.exe`. The first build downloads additional packages.
 
-## Development
+## Contributing
 
-| Command | Purpose |
-|---|---|
-| `npm run vendor` | puts Pyodide and SymPy into `public/pyodide`, needed once after `npm ci` |
-| `npm run dev` | interface in the browser at http://localhost:1420 |
-| `npm run tauri dev` | the app in its own window |
-| `npm test` | automated tests |
-| `npm run test:usage` | operates the interface in Microsoft Edge, while `npm run dev` is running |
-| `npm run licenses` | regenerates the license list and fails on licenses that are not allowed |
+Bug reports and ideas are welcome in the [issues](https://github.com/memduhtalha/kalkuel/issues), in English or German. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup, the tests and how the code is organized. Changes are listed in the [changelog](CHANGELOG.md).
 
-Kalkül is built with [Tauri](https://tauri.app), [Preact](https://preactjs.com) and [MathLive](https://mathlive.io). The exact math comes from [SymPy](https://www.sympy.org), which runs through [Pyodide](https://pyodide.org).
-
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how the code is organized. Changes are listed in [CHANGELOG.md](CHANGELOG.md), and [SECURITY.md](SECURITY.md) describes how to report a vulnerability.
+Kalkül is built with [Tauri](https://tauri.app), [Preact](https://preactjs.com) and [MathLive](https://mathlive.io). The exact math comes from [SymPy](https://www.sympy.org), running on [Pyodide](https://pyodide.org).
 
 ## License
 
-Kalkül is available under the [MIT License](LICENSE). The licenses of the included components are in [public/licenses.txt](public/licenses.txt) and in the app's settings.
+[MIT](LICENSE). The licenses of the included components are listed in [public/licenses.txt](public/licenses.txt) and in the app's settings.
